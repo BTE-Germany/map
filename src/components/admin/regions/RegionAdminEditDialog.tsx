@@ -46,7 +46,7 @@ const TYPE_OPTIONS = [
 
 const MAX_DESCRIPTION = 500;
 
-interface RegionData {
+export interface RegionData {
     id: string;
     address: string;
     city: string;

@@ -145,7 +145,15 @@ export default function RegionsTable({
         const q = search.toLowerCase().trim();
         return regions
             .filter((r) => {
-                if (q && !r.address.toLowerCase().includes(q) && !r.city.toLowerCase().includes(q)) return false;
+                if (q) {
+                    const creatorName = creatorProfiles[r.creatorUUID]?.username.toLowerCase() ?? "";
+                    const matches =
+                        r.address.toLowerCase().includes(q) ||
+                        r.city.toLowerCase().includes(q) ||
+                        creatorName.includes(q) ||
+                        r.creatorUUID.toLowerCase().includes(q);
+                    if (!matches) return false;
+                }
                 if (typeFilter !== "all" && r.type !== typeFilter) return false;
                 if (statusFilter === "finished" && !r.finished) return false;
                 if (statusFilter === "ongoing" && r.finished) return false;
@@ -162,7 +170,7 @@ export default function RegionsTable({
                     cmp = new Date(a.createdAt ?? 0).getTime() - new Date(b.createdAt ?? 0).getTime();
                 return sortDir === "asc" ? cmp : -cmp;
             });
-    }, [regions, search, typeFilter, statusFilter, stateFilter, sortKey, sortDir]);
+    }, [regions, creatorProfiles, search, typeFilter, statusFilter, stateFilter, sortKey, sortDir]);
 
     const totalPages = Math.ceil(filtered.length / PAGE_SIZE);
     const pageRows = filtered.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
@@ -188,7 +196,7 @@ export default function RegionsTable({
                     <input
                         value={search}
                         onChange={(e) => { setSearch(e.target.value); setPage(0); }}
-                        placeholder="Suche nach Adresse oder Stadt…"
+                        placeholder="Suche nach Adresse, Stadt oder Ersteller…"
                         className="w-full rounded-xl border border-border bg-card pl-8 pr-3.5 py-2 text-sm placeholder:text-muted-foreground/50 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary/50 transition"
                     />
                 </div>

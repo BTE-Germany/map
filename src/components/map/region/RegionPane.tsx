@@ -13,17 +13,15 @@ import {
     AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useMap } from "@vis.gl/react-maplibre";
-import type { LngLatBounds } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import useRegionShapeEdit from "@/stores/RegionShapeEditStore";
 import { hasPermission, PERMISSIONS } from "@/lib/permissions";
 import { useRegion } from "@/dataHooks/regions/useRegion";
-import useRegionPane from "@/stores/RegionPaneStore";
+import useRegionPane, { closeRegionPane } from "@/stores/RegionPaneStore";
 import { useMcUser } from "@/dataHooks/minecraft/useMcUser";
 import SanitizedHtml from "@/components/common/SanitizedHtml";
 import { useSession } from "next-auth/react";
-import type { BoundsTuple } from "@/stores/RegionPaneStore";
 import type { LandUseStats } from "@/db/schema";
 import { stateCodeToName } from "@/lib/federalStates";
 import useUserSettings, { formatAreaWithMode } from "@/stores/UserSettingsStore";
@@ -31,18 +29,10 @@ import RegionImageGallery from "@/components/map/region/RegionImageGallery";
 import Region3DMap from "@/components/map/region/Region3DMap";
 import { scoreRegion } from "@/lib/scoring";
 
+type BoundsTuple = [number, number, number, number];
+
 const isFiniteBounds = (bounds: BoundsTuple): boolean => {
     return bounds.every((value) => Number.isFinite(value));
-};
-
-const getBoundsTupleFromMapBounds = (bounds: LngLatBounds): BoundsTuple | null => {
-    const west = typeof bounds?.getWest === "function" ? bounds.getWest() : undefined;
-    const south = typeof bounds?.getSouth === "function" ? bounds.getSouth() : undefined;
-    const east = typeof bounds?.getEast === "function" ? bounds.getEast() : undefined;
-    const north = typeof bounds?.getNorth === "function" ? bounds.getNorth() : undefined;
-
-    const tuple: BoundsTuple = [Number(west), Number(south), Number(east), Number(north)];
-    return isFiniteBounds(tuple) ? tuple : null;
 };
 
 function formatDate(date: Date | string | null | undefined): string {
@@ -383,51 +373,19 @@ export default function RegionPane() {
         }
     }
     const shapeEdit = useRegionShapeEdit();
-    const paneRef = useRef<HTMLDivElement>(null);
-
-    // Close the pane when the user taps (not drags) on the map. Only map
-    // clicks count — other overlays like the lightbox portal don't close it.
-    useEffect(() => {
-        if (!regionPageStore.open) return;
-
-        let startX = 0;
-        let startY = 0;
-        let downOnMap = false;
-
-        const onDown = (e: PointerEvent) => {
-            startX = e.clientX;
-            startY = e.clientY;
-            const mapEl = document.querySelector(".maplibregl-map");
-            const target = e.target as Node | null;
-            downOnMap = !!(mapEl && target && mapEl.contains(target));
-        };
-        const onUp = (e: PointerEvent) => {
-            if (!downOnMap) return;
-            const moved = Math.hypot(e.clientX - startX, e.clientY - startY);
-            if (moved > 5) return; // treat as drag/pan, don't close
-            if (paneRef.current?.contains(e.target as Node)) return;
-            regionPageStore.setOpen(false);
-        };
-
-        document.addEventListener("pointerdown", onDown, true);
-        document.addEventListener("pointerup", onUp, true);
-        return () => {
-            document.removeEventListener("pointerdown", onDown, true);
-            document.removeEventListener("pointerup", onUp, true);
-        };
-    }, [regionPageStore.open]);
+    // Fit the camera once per opened region. Switching to another region or a
+    // refetch after an edit must not yank the map around. Flying back on close
+    // is opt-in and lives in closeRegionPane.
+    const fittedRegionId = useRef<string | null>(null);
 
     useEffect(() => {
-        if (!regionPageStore.open && map && regionPageStore.restoreBox && isFiniteBounds(regionPageStore.restoreBox)) {
-            map?.fitBounds(regionPageStore.restoreBox, { duration: 1000 });
+        if (!regionPageStore.open) {
+            fittedRegionId.current = null;
             return;
         }
 
-        if (regionPageStore.open && region && map) {
-            const currentBounds = getBoundsTupleFromMapBounds(map.getBounds());
-            if (currentBounds) {
-                regionPageStore.setRestoreBox(currentBounds);
-            }
+        if (region && map && fittedRegionId.current !== region.id) {
+            fittedRegionId.current = region.id;
 
             const coordinates = region.polygon;
             if (coordinates && coordinates.length > 0) {
@@ -489,7 +447,7 @@ export default function RegionPane() {
     return (
         <AnimatePresence>
             {regionPageStore.open && (
-                <motion.div ref={paneRef} className="absolute inset-x-0 bottom-0 h-[min(85vh,720px)] p-2 z-50 md:top-0 md:bottom-auto md:inset-x-auto md:left-0 md:h-full md:w-[min(40%,560px)] md:p-4">
+                <motion.div className="absolute inset-x-0 bottom-0 h-[min(85vh,720px)] p-2 z-50 md:top-0 md:bottom-auto md:inset-x-auto md:left-0 md:h-full md:w-[min(40%,560px)] md:p-4">
                     <motion.div
                         className="scrollbar-thin relative h-full w-full bg-neutral-950/80 md:bg-neutral-950/75 backdrop-blur-2xl overflow-y-auto rounded-t-2xl md:rounded-2xl border border-white/[0.06] shadow-2xl"
                         initial={{ opacity: 0, y: 40 }}
@@ -515,7 +473,7 @@ export default function RegionPane() {
                                 Region
                             </p>
                             <button
-                                onClick={() => regionPageStore.setOpen(false)}
+                                onClick={() => closeRegionPane(map)}
                                 className="bg-white/[0.06] hover:bg-white/[0.1] rounded-xl p-2 active:scale-95 transition-all"
                             >
                                 <XIcon size={15} className="text-neutral-400" />

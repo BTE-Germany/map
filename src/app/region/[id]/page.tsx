@@ -20,6 +20,7 @@ import { formatAreaWithMode } from "@/stores/UserSettingsStore";
 import { FloatingNavigationBar } from "@/components/common/NavigationBar";
 import RegionMiniMapWrapper from "@/components/map/region/RegionMiniMapWrapper";
 import RegionEditDialog from "@/components/map/region/RegionEditDialog";
+import RegionAdminEditButton from "@/components/admin/regions/RegionAdminEditButton";
 import BuilderAvatarStack from "@/components/region/BuilderAvatarStack";
 import RegionImageGallery from "@/components/map/region/RegionImageGallery";
 import Region3DMapGated from "@/components/map/region/Region3DMapGated";
@@ -83,7 +84,8 @@ export default async function RegionPage({ params }: { params: Promise<{ id: str
 
     const isCreator = session?.user?.minecraft_uuid === region.creatorUUID;
     const roles = session?.user?.realm_access?.roles ?? [];
-    const canUpload = isCreator || hasPermission(roles, PERMISSIONS.REGIONS_EDIT);
+    const isAdmin = hasPermission(roles, PERMISSIONS.REGIONS_EDIT);
+    const canUpload = isCreator || isAdmin;
 
     const area = parseFloat(region.area ?? "0");
     const formattedArea = formatAreaWithMode(area, "full");
@@ -170,7 +172,26 @@ export default async function RegionPage({ params }: { params: Promise<{ id: str
                             <BuilderAvatarStack owner={owner} builders={builderProfiles} />
                         )}
 
-                        {isCreator && (
+                        {/* Admins get the full edit dialog (it covers everything the creator one does). */}
+                        {isAdmin ? (
+                            <div className="mt-4">
+                                <RegionAdminEditButton
+                                    region={{
+                                        id: region.id,
+                                        address: region.address,
+                                        city: region.city,
+                                        state: region.state,
+                                        type: region.type,
+                                        description: region.description,
+                                        finished: region.finished,
+                                        buildings: region.buildings,
+                                        area: region.area,
+                                        creatorUUID: region.creatorUUID,
+                                        builders: region.builders,
+                                    }}
+                                />
+                            </div>
+                        ) : isCreator && (
                             <div className="mt-4">
                                 <RegionEditDialog
                                     regionId={id}

@@ -5,7 +5,7 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import { useAllRegionsAsGeoJSON } from "@/dataHooks/regions/useAllRegions";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-import useRegionPane from "@/stores/RegionPaneStore";
+import useRegionPane, { closeRegionPane } from "@/stores/RegionPaneStore";
 import useMapStyleStore from "@/stores/MapStyleStore";
 import RegionShapeEditor from "./RegionShapeEditor";
 import LivePlayersLayer from "./LivePlayersLayer";
@@ -117,11 +117,16 @@ export default function Map() {
             const features = map.queryRenderedFeatures(e.point, {
                 layers: ['region-layer']
             });
+            // A tap on empty map closes the pane. Handled here rather than via a
+            // separate listener so a tap on another region switches the pane
+            // instead of closing it first (which made the camera jump back and forth).
             if (!features.length) {
+                closeRegionPane(map);
                 return;
             }
 
-            openRegion(features[0].properties.id);
+            // The current view is where "restore on close" flies back to.
+            openRegion(features[0].properties.id, map.getBounds());
         };
 
         map.on('click', handleMapClick);

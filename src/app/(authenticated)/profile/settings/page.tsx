@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
-    RulerIcon, SettingsIcon, CuboidIcon, LockIcon, PaletteIcon, RotateCcwIcon, ShieldIcon,
+    RulerIcon, SettingsIcon, CuboidIcon, LockIcon, PaletteIcon, RotateCcwIcon, ShieldIcon, MapIcon,
 } from "lucide-react";
 import { usePrivacy } from "@/dataHooks/privacy/usePrivacy";
 import { useSession } from "next-auth/react";
@@ -28,6 +28,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 const SECTIONS = [
     { id: "einheiten", label: "Einheiten", icon: RulerIcon },
     { id: "regionenfarben", label: "Regionenfarben", icon: PaletteIcon },
+    { id: "karte", label: "Karte", icon: MapIcon },
     { id: "3d-ansicht", label: "3D-Ansicht", icon: CuboidIcon },
     { id: "datenschutz", label: "Datenschutz", icon: ShieldIcon },
     // Add more sections here as the settings page grows.
@@ -357,6 +358,7 @@ export default function SettingsPage() {
     const {
         areaUnit, setAreaUnit,
         show3DMap, setShow3DMap,
+        restoreViewOnClose, setRestoreViewOnClose,
         regionColors, setRegionColor, resetRegionColors,
     } = useUserSettings();
     const colorsAreDefault = isDefaultRegionColors(regionColors);
@@ -467,6 +469,21 @@ export default function SettingsPage() {
                                 </Button>
                             </div>
                         </div>
+                    </SettingsSection>
+
+                    {/* ── Karte ───────────────────────────────────── */}
+                    <SettingsSection
+                        id="karte"
+                        title="Karte"
+                        description="Lege fest, wie sich die Karte beim Öffnen und Schließen von Regionen verhält."
+                        icon={MapIcon}
+                    >
+                        <ToggleRow
+                            label="Beim Schließen zur vorherigen Ansicht zurückkehren"
+                            description="Schließt du eine Region, die du auf der Karte angeklickt hast, springt die Karte zurück zu dem Ausschnitt, den du vor dem Klick gesehen hast."
+                            checked={restoreViewOnClose}
+                            onChange={setRestoreViewOnClose}
+                        />
                     </SettingsSection>
 
                     {/* ── 3D-Ansicht ──────────────────────────────── */}

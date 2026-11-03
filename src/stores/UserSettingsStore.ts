@@ -61,11 +61,14 @@ export interface UserSettings {
     areaUnit: AreaUnitMode;
     show3DMap: boolean;
     regionColors: RegionColors;
+    /** Fly back to the view from before a region click when the pane is closed. */
+    restoreViewOnClose: boolean;
 }
 
 interface UserSettingsStore extends UserSettings {
     setAreaUnit: (mode: AreaUnitMode) => void;
     setShow3DMap: (v: boolean) => void;
+    setRestoreViewOnClose: (v: boolean) => void;
     setRegionColor: (key: RegionColorKey, color: string) => void;
     resetRegionColors: () => void;
 }
@@ -76,9 +79,11 @@ const useUserSettings = create<UserSettingsStore>()(
             (set) => ({
                 areaUnit: "simple",
                 show3DMap: false,
+                restoreViewOnClose: false,
                 regionColors: DEFAULT_REGION_COLORS,
                 setAreaUnit: (areaUnit) => set({ areaUnit }),
                 setShow3DMap: (show3DMap) => set({ show3DMap }),
+                setRestoreViewOnClose: (restoreViewOnClose) => set({ restoreViewOnClose }),
                 // Anything that isn't a hex colour leaves the palette alone —
                 // reverting the key to its default would be a surprising answer
                 // to a bad argument.
