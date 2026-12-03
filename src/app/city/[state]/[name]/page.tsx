@@ -19,13 +19,22 @@ const loadCityStats = cache(getCityStats);
  * Strings, nicht über das `params`-Promise: dass Next beiden Aufrufern dasselbe
  * Promise-Objekt reicht, ist nicht zugesichert.
  *
- * Die Segmente kommen von Next bereits dekodiert an; ein eigenes
- * `decodeURIComponent` würde "Köln" nicht verbessern und an einem
- * Prozentzeichen im Namen scheitern.
+ * Next 15 reicht die Segmente prozentkodiert durch ("K%C3%B6ln",
+ * "Bad%20Homburg"), daher wird hier dekodiert. Eine ungültige Sequenz (etwa ein
+ * nacktes "%" in einer von Hand getippten URL) bleibt unverändert, statt die
+ * Seite mit einem URIError abzubrechen.
  */
+function decodeSegment(segment: string) {
+    try {
+        return decodeURIComponent(segment);
+    } catch {
+        return segment;
+    }
+}
+
 async function loadCity(params: Promise<{ state: string; name: string }>) {
     const { state, name } = await params;
-    return loadCityStats(state, name);
+    return loadCityStats(decodeSegment(state), decodeSegment(name));
 }
 
 function formatArea(area: number) {
