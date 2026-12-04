@@ -10,6 +10,8 @@ import { closePolygon, polygonAreaSqm } from "@/lib/geo";
 import { getErrorMessage } from "@/lib/errors";
 import { geocodeRegionCenter } from "@/lib/regionGeocode";
 import { scheduleRegionSync } from "@/lib/bte/autoSync";
+import { invalidateRegionIndex } from "@/lib/regionIndex";
+import { trialPlotConflicts } from "@/lib/trialPlots";
 
 export const runtime = "nodejs";
 
@@ -21,6 +23,12 @@ const latLng = z.tuple([
 const bodySchema = z.object({
     polygon: z.array(latLng).min(3).max(1000),
     creatorUUID: z.uuid(),
+    // Optional, used by the trial-plot system when a judge-approved trial build is transferred (type "plot", finished).
+    type: z.enum(["default", "plot", "event"]).optional(),
+    finished: z.boolean().optional(),
+    description: z.string().max(2000).optional(),
+    // `/maparea create` warns about active trial plots; the plugin repeats the request with force=true to confirm.
+    force: z.boolean().optional(),
 });
 
 async function authOrThrow(req: NextRequest): Promise<McAuthContext | NextResponse> {
@@ -54,6 +62,13 @@ export async function POST(req: NextRequest) {
     const polygon = closePolygon(parsed.polygon as [number, number][]);
     const area = polygonAreaSqm(polygon);
 
+    if (!parsed.force && parsed.type !== "plot") {
+        const trials = await trialPlotConflicts(polygon);
+        if (trials.length > 0) {
+            return NextResponse.json({ error: "TRIAL_PLOT_CONFLICT", trialPlots: trials }, { status: 409 });
+        }
+    }
+
     // Only the geocode (fast, ~100-300ms) blocks the plugin's response. Building
     // count and landuse are slow Overpass calls, so they run fire-and-forget and
     // backfill the row afterwards (buildings defaults to 0 in the schema).
@@ -65,8 +80,9 @@ export async function POST(req: NextRequest) {
             .values({
                 polygon,
                 creatorUUID: parsed.creatorUUID,
-                finished: false,
-                type: "default",
+                finished: parsed.finished ?? false,
+                type: parsed.type ?? "default",
+                description: parsed.description ?? "",
                 address: meta.address,
                 city: meta.city,
                 state: meta.state,
@@ -75,6 +91,7 @@ export async function POST(req: NextRequest) {
             .returning({ id: region.id });
 
         const regionId = inserted[0].id;
+        invalidateRegionIndex();
 
         // Fire-and-forget; never block the plugin's response on Overpass.
         fetchBuildingCount(polygon)
