@@ -8,6 +8,7 @@ import { PERMISSIONS } from "@/lib/permissions";
 import { deleteObject } from "@/lib/s3";
 import { scheduleRegionDeletion } from "@/lib/bte/autoSync";
 import { getSyncState } from "@/lib/bte/sync";
+import { invalidateRegionIndex } from "@/lib/regionIndex";
 
 /**
  * Delete a region. Allowed for the region's creator and for users with the
@@ -34,6 +35,8 @@ export async function deleteRegion(regionId: string): Promise<{ success: true }>
     });
 
     scheduleRegionDeletion(regionId, claimId);
+
+    invalidateRegionIndex();
 
     await Promise.allSettled(
         images.map((img) =>

@@ -9,6 +9,7 @@ import { closePolygon, polygonAreaSqm } from "@/lib/geo";
 import { requireRegionAccess } from "@/lib/guards";
 import { PERMISSIONS } from "@/lib/permissions";
 import { scheduleRegionSync } from "@/lib/bte/autoSync";
+import { invalidateRegionIndex } from "@/lib/regionIndex";
 
 const MAX_POLYGON_POINTS = 1000;
 
@@ -80,6 +81,8 @@ export async function updateRegionPolygon(regionId: string, polygon: [number, nu
         );
 
     scheduleRegionSync(regionId);
+
+    invalidateRegionIndex();
 
     return { success: true };
 }

@@ -11,6 +11,7 @@ import { fetchBuildingCount } from "@/lib/buildings";
 import { fetchLandUseStats } from "@/lib/landuse";
 import { getErrorMessage } from "@/lib/errors";
 import { scheduleRegionSync } from "@/lib/bte/autoSync";
+import { invalidateRegionIndex } from "@/lib/regionIndex";
 
 export interface CreateRegionInput {
     /** Polygon vertices in the DB format `[lat, lng][]`. */
@@ -102,6 +103,8 @@ export async function createRegionByAdmin(input: CreateRegionInput): Promise<{ i
         .catch((err) => console.error(`[createRegionByAdmin] landuse fetch failed for ${regionId}:`, getErrorMessage(err)));
 
     scheduleRegionSync(regionId);
+
+    invalidateRegionIndex();
 
     return { id: regionId };
 }

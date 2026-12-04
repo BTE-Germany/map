@@ -6,6 +6,7 @@ import { eq } from "drizzle-orm";
 import { assertUuid, requireRegionAccess } from "@/lib/guards";
 import { PERMISSIONS } from "@/lib/permissions";
 import { scheduleRegionSync } from "@/lib/bte/autoSync";
+import { invalidateRegionIndex } from "@/lib/regionIndex";
 
 const MAX_BUILDERS = 50;
 
@@ -36,6 +37,8 @@ export async function updateRegion({
         .where(eq(region.id, regionId));
 
     scheduleRegionSync(regionId);
+
+    invalidateRegionIndex();
 
     return { success: true };
 }
