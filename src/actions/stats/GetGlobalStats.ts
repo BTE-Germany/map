@@ -44,7 +44,29 @@ export interface GlobalStats {
         finished: boolean;
     }>;
     ranking: PlayerScore[];
+    /** Zuwachs im laufenden Kalenderjahr (nach Erstelldatum der Region, Zeitzone Europe/Berlin). */
+    yearToDate: {
+        year: number;
+        regions: number;
+        buildings: number;
+        area: number;
+        /** Gleicher Zeitraum im Vorjahr (1. Januar bis heutiger Kalendertag), zum Vergleich. */
+        previous: {
+            regions: number;
+            buildings: number;
+            area: number;
+        };
+    };
 }
+
+// Liefert das Datum als "YYYY-MM-DD" in deutscher Ortszeit, damit der Jahreswechsel
+// nicht von der Zeitzone des Servers abhängt.
+const berlinDateFormatter = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Berlin",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+});
 
 export async function getGlobalStats(): Promise<GlobalStats> {
     // Select only the columns the aggregation/scoring actually reads. In
@@ -99,6 +121,17 @@ export async function getGlobalStats(): Promise<GlobalStats> {
     };
     let regionsWithLanduse = 0;
 
+    const today = berlinDateFormatter.format(new Date());
+    const currentYear = Number(today.slice(0, 4));
+    const todayMonthDay = today.slice(5);
+    const yearToDate: GlobalStats["yearToDate"] = {
+        year: currentYear,
+        regions: 0,
+        buildings: 0,
+        area: 0,
+        previous: { regions: 0, buildings: 0, area: 0 },
+    };
+
     for (const r of all) {
         const area = parseFloat(r.area ?? "0") || 0;
         const buildingCount = r.buildings ?? 0;
@@ -139,6 +172,20 @@ export async function getGlobalStats(): Promise<GlobalStats> {
             if (r.finished) {
                 t.finished += 1;
                 t.finishedBuildings += buildingCount;
+            }
+
+            const created = berlinDateFormatter.format(d);
+            const createdYear = Number(created.slice(0, 4));
+            const bucket =
+                createdYear === currentYear
+                    ? yearToDate
+                    : createdYear === currentYear - 1 && created.slice(5) <= todayMonthDay
+                      ? yearToDate.previous
+                      : null;
+            if (bucket) {
+                bucket.regions += 1;
+                bucket.buildings += buildingCount;
+                bucket.area += area;
             }
         }
 
@@ -204,5 +251,6 @@ export async function getGlobalStats(): Promise<GlobalStats> {
         landuseCoverage,
         topRegions,
         ranking,
+        yearToDate,
     };
 }

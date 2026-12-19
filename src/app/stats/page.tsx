@@ -19,6 +19,7 @@ import {
 import {
     Activity,
     Building2,
+    CalendarDays,
     CheckCircle2,
     ChevronDown,
     Gauge,
@@ -26,9 +27,12 @@ import {
     Layers,
     Map as MapIcon,
     Sparkles,
+    TrendingDown,
+    TrendingUp,
     Users,
 } from "lucide-react";
 import Link from "next/link";
+import type { GlobalStats } from "@/actions/stats/GetGlobalStats";
 
 export const dynamic = "force-dynamic";
 
@@ -228,6 +232,102 @@ function GermanyProgress({ finishedArea }: { finishedArea: number }) {
     );
 }
 
+function YearDelta({ current, previous }: { current: number; previous: number }) {
+    if (previous <= 0) {
+        return <span className="text-neutral-600">kein Vergleichswert</span>;
+    }
+
+    const change = ((current - previous) / previous) * 100;
+    const rounded = Math.round(change);
+    const positive = change >= 0;
+    const Icon = positive ? TrendingUp : TrendingDown;
+
+    return (
+        <span className={`inline-flex items-center gap-1 ${positive ? "text-emerald-400" : "text-rose-400"}`}>
+            <Icon className="size-3" />
+            {positive ? "+" : "−"}
+            {Math.abs(rounded).toLocaleString("de-DE")} %
+        </span>
+    );
+}
+
+function YearToDateCard({ data }: { data: GlobalStats["yearToDate"] }) {
+    const metrics = [
+        {
+            label: "Neue Gebäude",
+            value: data.buildings.toLocaleString("de-DE"),
+            current: data.buildings,
+            previous: data.previous.buildings,
+            previousLabel: data.previous.buildings.toLocaleString("de-DE"),
+            icon: <Building2 className="size-4" />,
+            accent: "#f59e0b",
+        },
+        {
+            label: "Neue Fläche",
+            value: formatArea(data.area),
+            current: data.area,
+            previous: data.previous.area,
+            previousLabel: formatArea(data.previous.area),
+            icon: <LandPlot className="size-4" />,
+            accent: "#22c55e",
+        },
+    ];
+
+    return (
+        <section
+            aria-label={`Zuwachs im Jahr ${data.year}`}
+            className="relative overflow-hidden rounded-2xl border border-white/[0.06] bg-white/[0.02]"
+        >
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.04] px-5 py-3.5">
+                <div className="flex items-center gap-2 text-sm font-medium">
+                    <CalendarDays className="size-4 text-neutral-400" />
+                    <span className="text-white">Neu in {data.year}</span>
+                </div>
+                <p className="text-[10px] uppercase tracking-widest text-neutral-600">
+                    {data.regions.toLocaleString("de-DE")} neue Regionen seit 1. Januar
+                </p>
+            </div>
+
+            <div className="grid grid-cols-1 divide-y divide-white/[0.04] sm:grid-cols-2 sm:divide-x sm:divide-y-0">
+                {metrics.map((metric) => (
+                    <div key={metric.label} className="relative overflow-hidden p-5">
+                        <div
+                            className="pointer-events-none absolute -right-8 -top-8 size-28 rounded-full opacity-20 blur-3xl"
+                            style={{ backgroundColor: metric.accent }}
+                        />
+                        <div className="relative flex items-start justify-between gap-3">
+                            <div className="min-w-0">
+                                <p className="text-[10px] font-semibold uppercase tracking-widest text-neutral-500">
+                                    {metric.label}
+                                </p>
+                                <p className="mt-2 text-3xl font-bold tabular-nums leading-tight text-white sm:text-4xl">
+                                    {metric.value}
+                                </p>
+                                <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-neutral-500">
+                                    <YearDelta current={metric.current} previous={metric.previous} />
+                                    <span>
+                                        ggü. {metric.previousLabel} im Vorjahreszeitraum
+                                    </span>
+                                </p>
+                            </div>
+                            <div
+                                className="flex size-7 shrink-0 items-center justify-center rounded-lg"
+                                style={{
+                                    backgroundColor: `${metric.accent}18`,
+                                    color: metric.accent,
+                                    boxShadow: `inset 0 0 0 1px ${metric.accent}30`,
+                                }}
+                            >
+                                {metric.icon}
+                            </div>
+                        </div>
+                    </div>
+                ))}
+            </div>
+        </section>
+    );
+}
+
 export default async function StatsPage() {
     const stats = await getGlobalStats();
 
@@ -282,6 +382,8 @@ export default async function StatsPage() {
                     accent="#a855f7"
                 />
             </div>
+
+            <YearToDateCard data={stats.yearToDate} />
 
             <section aria-label="Plot- und Eventregionen" className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <RegionTypeCard
