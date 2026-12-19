@@ -15,10 +15,11 @@ import { isMcUsername, useMcUser, useMcUserByName } from "@/dataHooks/minecraft/
 import { useDebounced } from "@/hooks/use-debounced";
 import { cn } from "@/lib/utils";
 import type { PlayerScore } from "@/lib/scoring";
+import { formatArea, formatNumber } from "./stateMetrics";
 
-type SortKey = "points" | "area" | "buildings" | "regions" | "finished";
+export type SortKey = "points" | "area" | "buildings" | "regions" | "finished";
 
-interface Column {
+export interface Column {
     key: SortKey;
     label: string;
     icon: React.ReactNode;
@@ -27,17 +28,9 @@ interface Column {
     align?: "right" | "left";
 }
 
-function formatArea(n: number) {
-    if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(2)} km²`;
-    if (n >= 10_000) return `${(n / 10_000).toFixed(1)} ha`;
-    return `${Math.round(n).toLocaleString("de-DE")} m²`;
-}
+const formatInt = formatNumber;
 
-function formatInt(n: number) {
-    return Math.round(n).toLocaleString("de-DE");
-}
-
-const COLUMNS: Column[] = [
+export const COLUMNS: Column[] = [
     { key: "points", label: "Punkte", icon: <Sparkles className="size-3.5" />, getValue: (p) => p.totalPoints, format: formatInt, align: "right" },
     { key: "area", label: "Fläche", icon: <LandPlot className="size-3.5" />, getValue: (p) => p.totalArea, format: formatArea, align: "right" },
     { key: "buildings", label: "Gebäude", icon: <Building2 className="size-3.5" />, getValue: (p) => p.buildings, format: formatInt, align: "right" },
@@ -74,11 +67,22 @@ interface RankedPlayer extends PlayerScore {
     rank: number;
 }
 
-export default function ExtendedRankingTable({ players }: { players: PlayerScore[] }) {
+/**
+ * Vollständige, durchsuchbare Wertung. Die Sortierung kommt von außen, damit
+ * Podest und Tabelle immer dieselbe Kennzahl zeigen.
+ */
+export default function ExtendedRankingTable({
+    players,
+    sortKey,
+    onSortKeyChange,
+}: {
+    players: PlayerScore[];
+    sortKey: SortKey;
+    onSortKeyChange: (key: SortKey) => void;
+}) {
     const { data: sessionData } = useSession();
     const currentUserUuid = sessionData?.user?.minecraft_uuid ?? null;
 
-    const [sortKey, setSortKey] = useState<SortKey>("points");
     const [search, setSearch] = useState("");
     const [isExpanded, setIsExpanded] = useState(false);
     const [firstVisibleIndex, setFirstVisibleIndex] = useState(0);
@@ -154,11 +158,11 @@ export default function ExtendedRankingTable({ players }: { players: PlayerScore
     }
 
     return (
-        <section className="rounded-2xl border border-white/[0.06] bg-white/[0.02] overflow-hidden">
-            <header className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 border-b border-white/[0.04]">
+        <div>
+            <header className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-b border-white/[0.05]">
                 <div>
-                    <p className="text-sm font-semibold text-white">Gesamtwertung</p>
-                    <p className="text-xs text-neutral-500">
+                    <h3 className="text-sm font-semibold text-white">Alle Builder</h3>
+                    <p className="text-xs text-neutral-400">
                         {query
                             ? `${filtered.length.toLocaleString("de-DE")} von ${ranked.length.toLocaleString("de-DE")} Buildern`
                             : `${ranked.length.toLocaleString("de-DE")} Builder mit Aktivität`}
@@ -169,7 +173,7 @@ export default function ExtendedRankingTable({ players }: { players: PlayerScore
                     {isLookingUp ? (
                         <Loader2Icon className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 animate-spin text-neutral-400 pointer-events-none" />
                     ) : (
-                        <SearchIcon className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-neutral-500 pointer-events-none" />
+                        <SearchIcon className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-neutral-400 pointer-events-none" />
                     )}
                     <input
                         value={search}
@@ -181,7 +185,7 @@ export default function ExtendedRankingTable({ players }: { players: PlayerScore
                         aria-label="Builder nach vollständigem Minecraft-Namen oder UUID suchen"
                         autoComplete="off"
                         spellCheck={false}
-                        className="w-full bg-white/[0.04] border border-white/[0.06] rounded-lg pl-8 pr-3 py-1.5 text-xs text-white placeholder:text-neutral-500 focus:outline-none focus:border-white/20 transition-colors"
+                        className="w-full bg-white/[0.04] border border-white/[0.08] rounded-lg pl-8 pr-3 py-2 text-sm text-white placeholder:text-neutral-400 focus:outline-none focus:border-white/25 focus-visible:ring-2 focus-visible:ring-sky-400/40 transition-colors"
                     />
                 </div>
             </header>
@@ -212,12 +216,12 @@ export default function ExtendedRankingTable({ players }: { players: PlayerScore
                     )}
                 >
                     <Table>
-                        <TableHeader className="sticky top-0 z-10 bg-neutral-950/85 backdrop-blur">
-                            <TableRow className="border-white/[0.05] hover:bg-transparent">
-                                <TableHead className="w-12 text-right text-[10px] uppercase tracking-widest text-neutral-500">
-                                    #
+                        <TableHeader className="sticky top-0 z-10 bg-[#161616]">
+                            <TableRow className="border-white/[0.06] hover:bg-transparent">
+                                <TableHead className="w-12 text-right text-xs font-medium text-neutral-400">
+                                    Rang
                                 </TableHead>
-                                <TableHead className="text-[10px] uppercase tracking-widest text-neutral-500">
+                                <TableHead className="text-xs font-medium text-neutral-400">
                                     Builder
                                 </TableHead>
                                 {COLUMNS.map((col) => (
@@ -226,7 +230,7 @@ export default function ExtendedRankingTable({ players }: { players: PlayerScore
                                         col={col}
                                         active={sortKey === col.key}
                                         onClick={() => {
-                                            setSortKey(col.key);
+                                            onSortKeyChange(col.key);
                                             resetTableScroll();
                                         }}
                                     />
@@ -236,7 +240,7 @@ export default function ExtendedRankingTable({ players }: { players: PlayerScore
                         <TableBody>
                             {filtered.length === 0 ? (
                                 <TableRow>
-                                    <TableCell colSpan={2 + COLUMNS.length} className="text-center text-neutral-500 py-10 text-sm">
+                                    <TableCell colSpan={2 + COLUMNS.length} className="text-center text-neutral-400 py-10 text-sm">
                                         {emptyMessage}
                                     </TableCell>
                                 </TableRow>
@@ -321,23 +325,23 @@ export default function ExtendedRankingTable({ players }: { players: PlayerScore
                     </button>
                 </div>
             ) : null}
-        </section>
+        </div>
     );
 }
 
 function SortHead({ col, active, onClick }: { col: Column; active: boolean; onClick: () => void }) {
     return (
-        <TableHead className="text-right">
+        <TableHead className="text-right" aria-sort={active ? "descending" : undefined}>
             <button
+                type="button"
                 onClick={onClick}
                 className={cn(
-                    "inline-flex items-center gap-1.5 text-[10px] uppercase tracking-widest transition-colors",
-                    active ? "text-white" : "text-neutral-500 hover:text-neutral-300",
+                    "inline-flex items-center gap-1.5 rounded text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60",
+                    active ? "text-white" : "text-neutral-400 hover:text-neutral-100",
                 )}
             >
-                <span className={active ? "text-amber-300" : ""}>{col.icon}</span>
                 {col.label}
-                {active && <ArrowDownIcon className="size-3" />}
+                <ArrowDownIcon className={cn("size-3", active ? "opacity-100" : "opacity-0")} aria-hidden />
             </button>
         </TableHead>
     );
@@ -370,7 +374,7 @@ function PlayerRow({
                         player.rank === 1 && "bg-amber-500/15 text-amber-300 ring-1 ring-amber-500/30",
                         player.rank === 2 && "bg-neutral-400/15 text-neutral-200 ring-1 ring-neutral-400/30",
                         player.rank === 3 && "bg-orange-500/15 text-orange-300 ring-1 ring-orange-500/30",
-                        player.rank > 3 && "text-neutral-400",
+                        player.rank > 3 && "text-neutral-300",
                     )}
                 >
                     {player.rank}
@@ -388,7 +392,7 @@ function PlayerRow({
                         <p className="truncate text-sm font-medium text-white transition-colors group-hover:text-sky-300">
                             {username}
                             {isMe && (
-                                <span className="ml-2 text-[10px] uppercase tracking-widest text-sky-300">Du</span>
+                                <span className="ml-2 rounded bg-sky-400/15 px-1.5 py-0.5 text-[11px] font-semibold text-sky-200">Du</span>
                             )}
                         </p>
                     </div>
@@ -400,8 +404,8 @@ function PlayerRow({
                     <TableCell
                         key={col.key}
                         className={cn(
-                            "text-right tabular-nums",
-                            sortKey === col.key ? "text-white font-semibold" : "text-neutral-400",
+                            "whitespace-nowrap text-right tabular-nums",
+                            sortKey === col.key ? "text-white font-semibold" : "text-neutral-300",
                         )}
                     >
                         {col.format(v)}
@@ -430,14 +434,14 @@ function MeBanner({ me }: { me: RankedPlayer }) {
                 </div>
                 <img src={avatar} alt={username} className="size-8 rounded-md" />
                 <div>
-                    <p className="text-[10px] uppercase tracking-widest text-sky-300/80 font-semibold">
+                    <p className="text-xs font-medium text-sky-200">
                         Deine Position
                     </p>
                     <p className="text-sm font-semibold text-white transition-colors group-hover:text-sky-200">
                         {username}
-                        <span className="ml-2 text-xs font-normal text-neutral-400">
-                            • {formatInt(me.totalPoints)} Punkte • {formatArea(me.totalArea)}
-                            {me.buildings > 0 && ` • ${formatInt(me.buildings)} Gebäude`}
+                        <span className="ml-2 text-xs font-normal text-neutral-300">
+                            {formatInt(me.totalPoints)} Punkte · {formatArea(me.totalArea)}
+                            {me.buildings > 0 && ` · ${formatInt(me.buildings)} Gebäude`}
                         </span>
                     </p>
                 </div>

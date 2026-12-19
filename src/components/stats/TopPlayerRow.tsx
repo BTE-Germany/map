@@ -32,7 +32,7 @@ export default function TopPlayerRow({
             className="group flex items-center gap-3 rounded-xl px-2.5 py-2 transition-colors hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-400/50"
         >
             <span
-                className={`w-4 shrink-0 text-right text-xs font-semibold tabular-nums ${rank === 1 ? "text-amber-300" : "text-neutral-600"
+                className={`w-4 shrink-0 text-right text-xs font-semibold tabular-nums ${rank === 1 ? "text-amber-300" : "text-neutral-400"
                     }`}
             >
                 {rank}
@@ -50,7 +50,7 @@ export default function TopPlayerRow({
             </div>
             <div className="text-right">
                 <p className="text-sm font-semibold tabular-nums text-white">{formatNumber(player.totalPoints)}</p>
-                <p className="text-[10px] uppercase tracking-wider text-neutral-600">Punkte</p>
+                <p className="text-[11px] text-neutral-400">Punkte</p>
             </div>
         </Link>
     );

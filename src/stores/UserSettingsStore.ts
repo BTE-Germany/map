@@ -1,24 +1,17 @@
 import { create } from "zustand";
 import { devtools, persist } from "zustand/middleware";
+import {
+    DEFAULT_REGION_COLORS,
+    REGION_COLOR_KEYS,
+    type RegionColorKey,
+    type RegionColors,
+} from "@/lib/regionColors";
 
 export type AreaUnitMode = "simple" | "full";
 // simple: m² only + km² above 100 000 m²
 // full:   m² → ha (≥10 000) → km² (≥1 000 000)
 
-/** The four categories the map paints region polygons by. */
-export type RegionColorKey = "finished" | "inProgress" | "plot" | "event";
-
-export type RegionColors = Record<RegionColorKey, string>;
-
-/** The palette the map has always used — and the reset target. */
-export const DEFAULT_REGION_COLORS: RegionColors = {
-    finished: "#22c55e",
-    inProgress: "#f97316",
-    plot: "#3b82f6",
-    event: "#ef4444",
-};
-
-export const REGION_COLOR_KEYS = Object.keys(DEFAULT_REGION_COLORS) as RegionColorKey[];
+export { DEFAULT_REGION_COLORS, REGION_COLOR_KEYS, type RegionColorKey, type RegionColors } from "@/lib/regionColors";
 
 const HEX_COLOR_RE = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
 

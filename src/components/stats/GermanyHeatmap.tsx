@@ -1,9 +1,11 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { Building2, LandPlot, Map as MapIcon, MousePointerClick } from "lucide-react";
+import { Building2, LandPlot, Map as MapIcon } from "lucide-react";
 import statePaths from "@/data/germanStatePaths.json";
 import type { StateStats } from "@/lib/stateStats";
+import SectionHeading from "./SectionHeading";
+import SegmentedControl from "./SegmentedControl";
 import StateDetailPanel from "./StateDetailPanel";
 import {
     HEAT_EMPTY,
@@ -42,45 +44,11 @@ const TOOLTIP_MARGIN = 110;
 /** Darüber ist über dem Zeiger kein Platz mehr — der Tooltip klappt nach unten. */
 const TOOLTIP_FLIP_Y = 90;
 
-function MetricTabs({
-    active,
-    onChange,
-}: {
-    active: MetricKey;
-    onChange: (key: MetricKey) => void;
-}) {
-    return (
-        <div
-            role="group"
-            aria-label="Kennzahl der Heatmap"
-            className="grid w-full grid-cols-3 gap-1 rounded-xl border border-white/[0.06] bg-white/[0.04] p-1 sm:inline-flex sm:w-auto"
-        >
-            {METRIC_ORDER.map((key) => {
-                const metric = STATE_METRICS[key];
-                const isActive = key === active;
-                return (
-                    <button
-                        key={key}
-                        type="button"
-                        aria-pressed={isActive}
-                        onClick={() => onChange(key)}
-                        className={`flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors sm:text-sm ${isActive ? "bg-white/[0.09] text-white" : "text-neutral-400 hover:text-neutral-200"
-                            }`}
-                    >
-                        <span className={isActive ? "text-sky-300" : ""}>{METRIC_ICONS[key]}</span>
-                        {metric.label}
-                    </button>
-                );
-            })}
-        </div>
-    );
-}
-
 function Legend({ max, format, legendLabel }: { max: number; format: (v: number) => string; legendLabel: string }) {
     return (
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
             <div className="flex items-center gap-2">
-                <span className="text-[10px] uppercase tracking-widest text-neutral-600">wenig</span>
+                <span className="text-xs text-neutral-400">wenig</span>
                 <div className="flex gap-[2px]">
                     {HEAT_STEPS.map((color, i) => {
                         // Umkehrung der Wurzelskala: so steht am Feld, ab welchem
@@ -97,11 +65,11 @@ function Legend({ max, format, legendLabel }: { max: number; format: (v: number)
                         );
                     })}
                 </div>
-                <span className="text-[10px] uppercase tracking-widest text-neutral-600">viel</span>
+                <span className="text-xs text-neutral-400">viel</span>
             </div>
 
-            <p className="text-[11px] tabular-nums text-neutral-500">
-                Maximum: <span className="text-neutral-300">{format(max)}</span> {legendLabel}
+            <p className="text-xs tabular-nums text-neutral-400">
+                Maximum: <span className="text-neutral-200">{format(max)}</span> {legendLabel}
             </p>
 
             <div className="flex items-center gap-1.5">
@@ -109,7 +77,7 @@ function Legend({ max, format, legendLabel }: { max: number; format: (v: number)
                     className="h-2.5 w-6 rounded-[2px] ring-1 ring-inset ring-white/10"
                     style={{ backgroundColor: HEAT_EMPTY }}
                 />
-                <span className="text-[11px] text-neutral-500">keine Regionen</span>
+                <span className="text-xs text-neutral-400">keine Regionen</span>
             </div>
         </div>
     );
@@ -165,20 +133,26 @@ export default function GermanyHeatmap({ states }: { states: StateStats[] }) {
     }
 
     return (
-        <section className="overflow-hidden rounded-2xl border border-white/[0.06] bg-white/[0.02]">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.04] px-5 py-3.5">
-                <div className="flex items-center gap-2">
-                    <MapIcon className="size-4 text-neutral-400" />
-                    <div>
-                        <p className="text-sm font-medium text-white">Aktivität nach Bundesland</p>
-                        <p className="text-[11px] text-neutral-500">
-                            Ein Klick auf ein Bundesland zeigt die Details darunter
-                        </p>
-                    </div>
-                </div>
-                <MetricTabs active={metricKey} onChange={setMetricKey} />
-            </div>
+        <section aria-labelledby="bundeslaender" className="space-y-4">
+            <SectionHeading
+                id="bundeslaender"
+                title="Bundesländer"
+                description="Karte oder Tabellenzeile anklicken, um ein Land im Detail zu sehen."
+                actions={
+                    <SegmentedControl
+                        label="Kennzahl der Karte"
+                        value={metricKey}
+                        onChange={setMetricKey}
+                        options={METRIC_ORDER.map((key) => ({
+                            key,
+                            label: STATE_METRICS[key].label,
+                            icon: METRIC_ICONS[key],
+                        }))}
+                    />
+                }
+            />
 
+            <div className="overflow-hidden rounded-2xl border border-white/[0.07] bg-white/[0.015]">
             <div className="grid grid-cols-1 gap-5 p-5 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)] lg:gap-6">
                 {/* Karte */}
                 <div className="flex flex-col gap-4">
@@ -289,7 +263,7 @@ export default function GermanyHeatmap({ states }: { states: StateStats[] }) {
                                     </span>
                                     {metric.legend}
                                 </p>
-                                <p className="mt-0.5 text-[11px] tabular-nums text-neutral-500">
+                                <p className="mt-0.5 text-[11px] tabular-nums text-neutral-400">
                                     {formatNumber(hoveredState.regions)} Regionen ·{" "}
                                     {formatCoverage(
                                         hoveredState.officialArea
@@ -318,20 +292,20 @@ export default function GermanyHeatmap({ states }: { states: StateStats[] }) {
                             Alle Bundesländer, sortiert nach {metric.label}
                         </caption>
                         <thead>
-                            <tr className="text-[10px] uppercase tracking-widest text-neutral-600">
-                                <th scope="col" className="px-2 py-2 text-left font-semibold">
+                            <tr className="text-xs text-neutral-400">
+                                <th scope="col" className="px-2 py-2 text-left font-medium">
                                     Bundesland
                                 </th>
-                                <th scope="col" className="px-2 py-2 text-right font-semibold">
+                                <th scope="col" className="px-2 py-2 text-right font-medium">
                                     Fertig
                                 </th>
-                                <th scope="col" className="px-2 py-2 text-right font-semibold">
+                                <th scope="col" className="px-2 py-2 text-right font-medium">
                                     Im Bau
                                 </th>
-                                <th scope="col" className="px-2 py-2 text-right font-semibold">
+                                <th scope="col" className="px-2 py-2 text-right font-medium">
                                     Gebäude
                                 </th>
-                                <th scope="col" className="px-2 py-2 text-right font-semibold">
+                                <th scope="col" className="px-2 py-2 text-right font-medium">
                                     Regionen
                                 </th>
                             </tr>
@@ -369,13 +343,13 @@ export default function GermanyHeatmap({ states }: { states: StateStats[] }) {
                                         <td className="px-2 py-2 text-right tabular-nums text-neutral-300">
                                             {formatAreaShort(state.finishedArea)}
                                         </td>
-                                        <td className="px-2 py-2 text-right tabular-nums text-neutral-500">
+                                        <td className="px-2 py-2 text-right tabular-nums text-neutral-400">
                                             {formatAreaShort(state.inProgressArea)}
                                         </td>
                                         <td className="px-2 py-2 text-right tabular-nums text-neutral-300">
                                             {formatNumber(state.buildings)}
                                         </td>
-                                        <td className="px-2 py-2 text-right tabular-nums text-neutral-500">
+                                        <td className="px-2 py-2 text-right tabular-nums text-neutral-400">
                                             {formatNumber(state.regions)}
                                         </td>
                                     </tr>
@@ -385,10 +359,7 @@ export default function GermanyHeatmap({ states }: { states: StateStats[] }) {
                     </table>
                 </div>
 
-                <p className="mt-3 flex items-center gap-1.5 px-2 text-[11px] text-neutral-600">
-                    <MousePointerClick className="size-3" />
-                    Karte oder Zeile anklicken, um ein Bundesland auszuwählen.
-                </p>
+            </div>
             </div>
         </section>
     );
