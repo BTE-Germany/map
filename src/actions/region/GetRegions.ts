@@ -123,22 +123,6 @@ export async function getRegionTotalSizeByCreator(creatorUUID: string, filterFin
     });
 }
 
-export async function getMostPopularStateByCreator(creatorUUID: string, filterFinished: boolean | null = null) {
-
-    // fetch the state with the largest total count of regions (finished or not, depending on filterFinished) for the given creatorUUID
-
-    const query = db?.select({ state: region.state, totalArea: sum(region.area) })
-        .from(region)
-        .where(and(eq(region.creatorUUID, creatorUUID), filterFinished !== null ? eq(region.finished, filterFinished) : undefined))
-        .groupBy(region.state)
-        .orderBy(desc(sum(region.area)))
-        .limit(1);
-    return query?.then(res => {
-        const state = res?.[0]?.state;
-        return state || null;
-    });
-}
-
 export async function getRegionsByCreator(creatorUUID: string) {
     return db?.select().from(region)
         .where(eq(region.creatorUUID, creatorUUID))
@@ -148,49 +132,6 @@ export async function getRegionsByCreator(creatorUUID: string) {
 export async function getRegionsByCreatorAsGeoJSON(creatorUUID: string): Promise<RegionGeoJSON> {
     const regions = await getRegionsByCreator(creatorUUID);
     return regionsToCreatorGeoJSON(regions ?? []);
-}
-
-export interface CreatorScalarStats {
-    totalRegions: number;
-    finishedRegions: number;
-    totalFinishedArea: number;
-    totalBuildings: number;
-}
-
-/**
- * All four headline numbers for a creator's profile in ONE round-trip via
- * conditional aggregation, replacing four separate per-creator scans.
- */
-export async function getCreatorScalarStats(creatorUUID: string): Promise<CreatorScalarStats> {
-    const row = await db
-        ?.select({
-            total: sql<number>`count(*)::int`,
-            finished: sql<number>`count(*) filter (where ${region.finished})::int`,
-            finishedArea: sql<string>`coalesce(sum(${region.area}) filter (where ${region.finished}), 0)`,
-            totalBuildings: sql<number>`coalesce(sum(${region.buildings}), 0)::int`,
-        })
-        .from(region)
-        .where(eq(region.creatorUUID, creatorUUID))
-        .then((r) => r?.[0]);
-
-    return {
-        totalRegions: row?.total ?? 0,
-        finishedRegions: row?.finished ?? 0,
-        totalFinishedArea: row ? parseFloat(String(row.finishedArea ?? "0")) || 0 : 0,
-        totalBuildings: row?.totalBuildings ?? 0,
-    };
-}
-
-export async function getRegionStatsByStateByCreator(creatorUUID: string) {
-    return db?.select({
-        state: region.state,
-        count: count(),
-        totalArea: sum(region.area),
-    })
-        .from(region)
-        .where(eq(region.creatorUUID, creatorUUID))
-        .groupBy(region.state)
-        .orderBy(desc(count()));
 }
 
 export async function getTotalBuildingsByCreator(creatorUUID: string) {

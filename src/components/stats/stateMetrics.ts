@@ -1,4 +1,7 @@
+import { formatAreaShort, formatNumber } from "@/lib/format";
 import type { StateStats } from "@/lib/stateStats";
+
+export { formatArea, formatAreaShort, formatNumber, formatRegionCount } from "@/lib/format";
 
 /**
  * Sequenzielle Blau-Rampe für die Heatmap: hell = wenig, dunkel = viel. Ein
@@ -31,46 +34,6 @@ export function heatIndex(value: number, max: number): number {
 export function heatColor(value: number, max: number): string {
     const index = heatIndex(value, max);
     return index < 0 ? HEAT_EMPTY : HEAT_STEPS[index];
-}
-
-function decimal(n: number, digits: number) {
-    return n.toLocaleString("de-DE", {
-        minimumFractionDigits: digits,
-        maximumFractionDigits: digits,
-    });
-}
-
-/**
- * Flächen wechseln die Einheit mit der Größenordnung, damit weder "0,000004 km²"
- * noch "70541570000 m²" auftaucht. Deutsche Schreibweise (Komma als Dezimal-,
- * Punkt als Tausendertrennzeichen) — bei Landesflächen im fünfstelligen
- * km²-Bereich sonst unlesbar.
- */
-export function formatArea(n: number) {
-    if (n >= 1_000_000) {
-        const km2 = n / 1_000_000;
-        return `${decimal(km2, km2 >= 1000 ? 0 : 2)} km²`;
-    }
-    if (n >= 10_000) return `${decimal(n / 10_000, 1)} ha`;
-    return `${decimal(Math.round(n), 0)} m²`;
-}
-
-/** Kompakte Variante für Legende, Chips und Tabellenzellen. */
-export function formatAreaShort(n: number) {
-    if (n >= 1_000_000) {
-        const km2 = n / 1_000_000;
-        return `${decimal(km2, km2 >= 100 ? 0 : 1)} km²`;
-    }
-    if (n >= 10_000) return `${decimal(n / 10_000, 0)} ha`;
-    return `${decimal(Math.round(n), 0)} m²`;
-}
-
-export function formatNumber(n: number) {
-    return Math.round(n).toLocaleString("de-DE");
-}
-
-export function formatRegionCount(n: number) {
-    return `${formatNumber(n)} ${n === 1 ? "Region" : "Regionen"}`;
 }
 
 /**

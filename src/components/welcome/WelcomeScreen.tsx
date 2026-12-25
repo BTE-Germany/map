@@ -4,20 +4,23 @@ import {
     Dialog,
     DialogClose,
     DialogContent,
+    DialogDescription,
     DialogFooter,
     DialogHeader,
-    DialogOverlay,
     DialogTitle,
 } from "@/components/ui/dialog"
 
-import Image from "next/image";
-
-import blue from "./assets/blue.png";
-import orange from "./assets/orange.png";
-import green from "./assets/green.png";
-import red from "./assets/red.png";
 import { Button } from "@/components/ui/button";
 import React, { useEffect } from "react";
+import { RegionSwatch } from "@/components/region/RegionStatus";
+import type { RegionColorKey } from "@/lib/regionColors";
+
+const LEGEND: { key: RegionColorKey; title: string; description: string }[] = [
+    { key: "finished", title: "Fertig", description: "Vollständig gebaut." },
+    { key: "inProgress", title: "Im Bau", description: "Hier wird aktuell noch gebaut." },
+    { key: "plot", title: "Plot", description: "Für Plots vorgesehen und noch nicht vollständig gebaut." },
+    { key: "event", title: "Event", description: "Bei einem Bauevent entstanden und vollständig gebaut." },
+];
 
 export default function WelcomeScreen() {
 
@@ -34,48 +37,28 @@ export default function WelcomeScreen() {
     return (
         <>
             <Dialog open={open} onOpenChange={setOpen}>
-                <DialogOverlay className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm" />
                 <DialogContent>
                     <DialogHeader>
-                        <DialogTitle>Willkommen auf der BTE Germany Map.</DialogTitle>
-                        <div className="text-sm text-muted-foreground">
-                            Auf dieser Karte kannst du alle Regionen, welche aktuell auf unserem Server gebaut werden, sehen. Klicke auf die Regionen, um mehr Informationen zu erhalten.
-                            <br /><br />
-                            <div className="flex flex-col gap-4">
-                                <div className="flex items-center gap-4">
-                                    <Image src={green} alt="Grüne Region" className="size-16 rounded-xl" />
-                                    <div>
-                                        <p className="text-foreground">Fertiggestellte Regionen</p>
-                                        <span>Diese Regionen sind bereits vollständig gebaut.</span>
-                                    </div>
-                                </div>
-                                <div className="flex items-center gap-4">
-                                    <Image src={orange} alt="Orange Region" className="size-16 rounded-xl" />
-                                    <div>
-                                        <p className="text-foreground">In Bearbeitung</p>
-                                        <span>In diesen Regionen wird aktuell noch gebaut.</span>
-                                    </div>
-                                </div>
-                                <div className="flex items-center gap-4">
-                                    <Image src={blue} alt="Blaue Region" className="size-16 rounded-xl" />
-                                    <div>
-                                        <p className="text-foreground">Plotregionen</p>
-                                        <span>Diese Regionen sind für Plots vorgesehen. Sie sind noch nicht vollständig gebaut.</span>
-                                    </div>
-                                </div>
-                                <div className="flex items-center gap-4">
-                                    <Image src={red} alt="Rote Region" className="size-16 rounded-xl" />
-                                    <div>
-                                        <p className="text-foreground">Eventregionen</p>
-                                        <span>In diesen Regionen haben Bauevents stattgefunden. Sie sind bereits vollständig gebaut.</span>
-                                    </div>
+                        <DialogTitle className="text-xl text-balance">Willkommen auf der BTE Germany Map</DialogTitle>
+                        <DialogDescription className="text-sm leading-relaxed text-neutral-300">
+                            Hier siehst du alle Regionen, die auf unserem Server gebaut werden. Klicke eine an, um mehr
+                            über sie und ihre Builder zu erfahren.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <dl className="divide-y divide-white/[0.07] border-y border-white/[0.07]">
+                        {LEGEND.map((entry) => (
+                            <div key={entry.key} className="flex items-start gap-4 py-3.5">
+                                <RegionSwatch colorKey={entry.key} className="mt-0.5 size-9 rounded-md border-2" />
+                                <div className="min-w-0 text-sm">
+                                    <dt className="font-medium text-white">{entry.title}</dt>
+                                    <dd className="mt-0.5 text-neutral-400">{entry.description}</dd>
                                 </div>
                             </div>
-                        </div>
-                    </DialogHeader>
+                        ))}
+                    </dl>
                     <DialogFooter>
                         <DialogClose asChild>
-                            <Button variant="outline">Verstanden</Button>
+                            <Button>Karte ansehen</Button>
                         </DialogClose>
                     </DialogFooter>
                 </DialogContent>

@@ -31,7 +31,7 @@ export function htmlToPlainText(html: string | null | undefined): string {
 // line breaks for plain-text descriptions that use "\n" instead of tags.
 const RICH_TEXT =
     "whitespace-pre-wrap break-words " +
-    "[&_a]:text-primary [&_a]:underline [&_a]:break-words " +
+    "[&_a]:text-sky-300 [&_a]:underline [&_a]:underline-offset-4 [&_a]:break-words " +
     "[&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_li]:my-0.5 " +
     "[&_p]:my-2 [&_p:first-child]:mt-0 [&_p:last-child]:mb-0";
 

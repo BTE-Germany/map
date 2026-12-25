@@ -1,7 +1,8 @@
-import { ActivityChart, LanduseBreakdown } from "@/components/stats/StatsCharts";
+import LanduseBreakdown from "@/components/region/LanduseBreakdown";
+import { ActivityChart } from "@/components/stats/StatsCharts";
 import GermanyHeatmap from "@/components/stats/GermanyHeatmap";
 import Leaderboard from "@/components/stats/Leaderboard";
-import SectionHeading from "@/components/stats/SectionHeading";
+import SectionHeading from "@/components/common/SectionHeading";
 import { formatArea, formatNumber } from "@/components/stats/stateMetrics";
 import { stateCodeToName } from "@/lib/federalStates";
 import type { GlobalStats } from "@/lib/globalStats";

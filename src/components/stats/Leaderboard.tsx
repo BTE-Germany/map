@@ -4,8 +4,8 @@ import { useMemo, useState } from "react";
 import type { PlayerScore } from "@/lib/scoring";
 import ExtendedRankingTable, { COLUMNS, type SortKey } from "./ExtendedRankingTable";
 import PodiumCard from "./PodiumCard";
-import SectionHeading from "./SectionHeading";
-import SegmentedControl from "./SegmentedControl";
+import SectionHeading from "@/components/common/SectionHeading";
+import SegmentedControl from "@/components/common/SegmentedControl";
 
 /**
  * Rangliste: Podest für die ersten drei, darunter die vollständige Wertung.

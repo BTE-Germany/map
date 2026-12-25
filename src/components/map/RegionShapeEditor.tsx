@@ -587,13 +587,10 @@ export default function RegionShapeEditor() {
         <div className="absolute top-4 left-1/2 -translate-x-1/2 z-50 pointer-events-none">
             <div className="pointer-events-auto flex flex-col items-center gap-2">
                 {/* Main toolbar */}
-                <div className="flex max-w-[calc(100vw-2rem)] flex-wrap items-center justify-center gap-2 sm:gap-3 bg-neutral-950/90 backdrop-blur-xl border border-white/10 rounded-2xl px-3 sm:px-4 py-3 shadow-2xl">
-                    <div className="size-7 rounded-lg bg-violet-500/15 border border-violet-500/20 flex items-center justify-center shrink-0">
-                        <MousePointerIcon size={13} className="text-violet-400" />
-                    </div>
+                <div className="flex max-w-[calc(100vw-2rem)] flex-wrap items-center justify-center gap-2 sm:gap-3 bg-[#161616] border border-white/[0.09] rounded-xl px-3 sm:px-4 py-3 shadow-xl shadow-black/40">
                     <div className="mr-1">
                         <p className="text-sm font-semibold text-white leading-none mb-0.5">Form bearbeiten</p>
-                        <p className="text-[11px] text-neutral-500 leading-none">{vertices.length} Punkte</p>
+                        <p className="text-xs tabular-nums text-neutral-400 leading-none">{vertices.length} Punkte</p>
                     </div>
                     <div className="w-px h-8 bg-white/10 mx-1" />
                     <button
@@ -604,8 +601,8 @@ export default function RegionShapeEditor() {
                         className={cn(
                             "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors",
                             snapEnabled
-                                ? "bg-cyan-500/15 text-cyan-200 ring-1 ring-inset ring-cyan-400/25 hover:bg-cyan-500/20"
-                                : "text-neutral-500 hover:text-white hover:bg-white/10",
+                                ? "bg-white/[0.1] text-white hover:bg-white/[0.14]"
+                                : "text-neutral-400 hover:text-white hover:bg-white/10",
                         )}
                         title="An Punkten anderer Regionen einrasten"
                     >
@@ -613,7 +610,7 @@ export default function RegionShapeEditor() {
                         <span className="hidden sm:inline">Einrasten</span>
                         <span className={cn(
                             "size-1.5 rounded-full",
-                            snapEnabled ? "bg-cyan-300" : "bg-neutral-600",
+                            snapEnabled ? "bg-sky-400" : "bg-neutral-600",
                         )} />
                     </button>
                     <button
@@ -630,8 +627,8 @@ export default function RegionShapeEditor() {
                         className={cn(
                             "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors",
                             isSaving
-                                ? "bg-violet-500/40 text-violet-300 cursor-not-allowed"
-                                : "bg-violet-600 hover:bg-violet-500 text-white"
+                                ? "bg-sky-600/50 text-sky-100 cursor-not-allowed"
+                                : "bg-sky-600 hover:bg-sky-500 text-white"
                         )}
                     >
                         {isSaving
@@ -643,17 +640,17 @@ export default function RegionShapeEditor() {
                 </div>
 
                 {/* Interaction hint */}
-                <div className="bg-neutral-950/75 backdrop-blur-md border border-white/[0.06] rounded-xl px-3.5 py-2">
-                    <p className="text-[11px] text-neutral-500 text-center">
-                        <span className="text-neutral-400">Ziehen</span> zum Verschieben
+                <div className="bg-[#161616]/95 border border-white/[0.09] rounded-lg px-3.5 py-2">
+                    <p className="text-xs text-neutral-400 text-center">
+                        <span className="text-neutral-200">Ziehen</span> zum Verschieben
                         {" · "}
-                        <span className="text-neutral-400">Klick auf Kante</span> zum Hinzufügen
+                        <span className="text-neutral-200">Klick auf Kante</span> zum Hinzufügen
                         {" · "}
-                        <span className="text-neutral-400">Rechtsklick</span> zum Entfernen
+                        <span className="text-neutral-200">Rechtsklick</span> zum Entfernen
                         {snapEnabled && (
                             <>
                                 {" · "}
-                                <span className="text-cyan-300/80">Magnet aktiv</span>
+                                <span className="text-neutral-200">Magnet aktiv</span>
                             </>
                         )}
                     </p>
@@ -667,12 +664,12 @@ export default function RegionShapeEditor() {
             <div
                 ref={vertexMenuRef}
                 onContextMenu={(e) => e.preventDefault()}
-                className="absolute z-50 min-w-[200px] rounded-xl bg-neutral-950/90 backdrop-blur-xl border border-white/[0.07] shadow-2xl overflow-hidden text-sm"
+                className="absolute z-50 min-w-[200px] rounded-xl bg-[#161616] border border-white/[0.09] shadow-xl shadow-black/40 overflow-hidden text-sm"
                 style={{ left: vertexMenu.screenX, top: vertexMenu.screenY }}
             >
                 <div className="px-3 py-2.5 border-b border-white/[0.06] flex items-center gap-2 text-neutral-400">
-                    <MousePointerIcon size={13} className="text-violet-400" />
-                    <span className="text-[11px]">Punkt {vertexMenu.idx + 1}</span>
+                    <MousePointerIcon size={13} className="text-neutral-300" />
+                    <span className="text-xs tabular-nums">Punkt {vertexMenu.idx + 1}</span>
                 </div>
                 <button
                     onClick={() => handleDeleteVertex(vertexMenu.idx)}

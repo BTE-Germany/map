@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { MapPinIcon, LandmarkIcon, Loader2 } from "lucide-react";
+import { MapPinIcon, Loader2 } from "lucide-react";
 
 import {
     CommandDialog,
@@ -19,6 +19,8 @@ import { useRegionsForSearch } from "@/dataHooks/regions/useAllRegions";
 import { usePhotonSearch, formatPhotonLabel, type PhotonFeature } from "@/dataHooks/search/usePhotonSearch";
 import { useDebounced } from "@/hooks/use-debounced";
 import { stateCodeToName } from "@/lib/federalStates";
+import { placeLabel, regionColorKey } from "@/lib/regionMeta";
+import { RegionSwatch } from "@/components/region/RegionStatus";
 
 type Region = {
     id: string;
@@ -124,20 +126,20 @@ export default function SearchDialog() {
             />
             <CommandList className="max-h-[480px]">
                 {query.trim().length === 0 && (
-                    <div className="py-10 text-center text-sm text-neutral-500">
-                        Tippe, um zu suchen
+                    <div className="py-10 text-center text-sm text-neutral-400">
+                        Suche nach einer Region, Stadt oder Adresse in Deutschland.
                     </div>
                 )}
 
                 {query.trim().length > 0 && (
                     <CommandEmpty>
                         {isPhotonLoading && filteredRegions.length === 0 ? (
-                            <span className="inline-flex items-center gap-2 text-neutral-500">
+                            <span className="inline-flex items-center gap-2 text-neutral-400">
                                 <Loader2 className="size-4 animate-spin" />
                                 Suche läuft...
                             </span>
                         ) : (
-                            "Keine Ergebnisse gefunden."
+                            `Nichts gefunden zu „${query.trim()}“.`
                         )}
                     </CommandEmpty>
                 )}
@@ -151,15 +153,13 @@ export default function SearchDialog() {
                                 onSelect={() => handleSelectRegion(region)}
                                 className="cursor-pointer"
                             >
-                                <LandmarkIcon className="text-sky-400" />
+                                <RegionSwatch colorKey={regionColorKey(region)} className="mx-0.5 size-3.5" />
                                 <div className="flex flex-col min-w-0">
                                     <span className="truncate text-sm font-medium">
                                         {region.address || region.city || "Region"}
                                     </span>
-                                    <span className="truncate text-xs text-neutral-500">
-                                        {[region.city, region.state ? stateCodeToName(region.state) : null]
-                                            .filter(Boolean)
-                                            .join(", ")}
+                                    <span className="truncate text-xs text-neutral-400">
+                                        {placeLabel(region.city, region.state)}
                                     </span>
                                 </div>
                             </CommandItem>
@@ -189,10 +189,10 @@ export default function SearchDialog() {
                                     onSelect={() => handleSelectPhoton(feature)}
                                     className="cursor-pointer"
                                 >
-                                    <MapPinIcon className="text-emerald-400" />
+                                    <MapPinIcon className="text-neutral-400" />
                                     <div className="flex flex-col min-w-0">
                                         <span className="truncate text-sm font-medium">{primary}</span>
-                                        <span className="truncate text-xs text-neutral-500">
+                                        <span className="truncate text-xs text-neutral-400">
                                             {secondary}
                                         </span>
                                     </div>

@@ -1,17 +1,19 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Loader2, CuboidIcon, AlertTriangleIcon } from "lucide-react";
+import { AlertTriangleIcon, Loader2 } from "lucide-react";
+import SectionHeading from "@/components/common/SectionHeading";
 import { loadGoogleMaps } from "@/lib/googleMapsBrowser";
 
 type LatLng = [number, number]; // [lat, lng]
 
 export default function Region3DMap({
     polygon,
-    className,
+    variant = "pane",
 }: {
     polygon: LatLng[];
-    className?: string;
+    /** `pane`: schmales Panel auf der Karte, `page`: Abschnitt der Detailseite. */
+    variant?: "pane" | "page";
 }) {
     const containerRef = useRef<HTMLDivElement>(null);
     const [status, setStatus] = useState<"idle" | "loading" | "ready" | "error">(
@@ -113,31 +115,27 @@ export default function Region3DMap({
     }, [polygon]);
 
     return (
-        <div className={className}>
-            <div className="flex items-center gap-2 mb-3">
-                <CuboidIcon size={12} className="text-amber-400" />
-                <p className="uppercase text-neutral-500 text-[10px] font-semibold tracking-widest">
-                    3D-Ansicht
-                </p>
-                <span className="text-[9px] font-bold uppercase tracking-widest text-amber-400 bg-amber-500/15 px-1.5 py-0.5 rounded">
-                    Plus
-                </span>
-            </div>
-            <div className="relative w-full aspect-video rounded-xl overflow-hidden bg-neutral-900 border border-white/[0.06]">
+        <section aria-label="3D-Ansicht" className="space-y-4">
+            {variant === "page" ? (
+                <SectionHeading id="3d-ansicht" title="3D-Ansicht" description="Google-Luftbild mit dem Umriss der Region." />
+            ) : (
+                <h2 className="text-sm font-medium text-white">3D-Ansicht</h2>
+            )}
+            <div className="relative aspect-video w-full overflow-hidden rounded-xl border border-white/[0.07] bg-neutral-900">
                 <div ref={containerRef} className="absolute inset-0" />
                 {status === "loading" && (
-                    <div className="absolute inset-0 flex items-center justify-center bg-neutral-950/60 text-neutral-400 text-xs gap-2">
-                        <Loader2 size={14} className="animate-spin" />
+                    <div className="absolute inset-0 flex items-center justify-center gap-2 bg-neutral-950/60 text-sm text-neutral-300">
+                        <Loader2 size={14} className="animate-spin motion-reduce:animate-none" />
                         3D-Ansicht wird geladen…
                     </div>
                 )}
                 {status === "error" && (
-                    <div className="absolute inset-0 flex items-center justify-center gap-2 text-red-400 text-xs px-4 text-center">
+                    <div className="absolute inset-0 flex items-center justify-center gap-2 px-4 text-center text-sm text-red-300">
                         <AlertTriangleIcon size={14} />
                         <span>{errorMsg ?? "3D-Ansicht nicht verfügbar"}</span>
                     </div>
                 )}
             </div>
-        </div>
+        </section>
     );
 }

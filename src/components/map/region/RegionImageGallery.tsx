@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { ImageIcon, PlusIcon, Trash2Icon, UploadCloudIcon, XIcon, Loader2 } from "lucide-react";
+import { ChevronLeftIcon, ChevronRightIcon, PlusIcon, Trash2Icon, UploadCloudIcon, XIcon, Loader2 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { toast } from "sonner";
 import {
@@ -23,6 +23,9 @@ import {
     type RegionImageDTO,
 } from "@/actions/region/RegionImages";
 import { useRegionImages } from "@/dataHooks/regions/useRegionImages";
+import SectionHeading from "@/components/common/SectionHeading";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 const ALLOWED = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 const MAX_BYTES = 10 * 1024 * 1024;
@@ -47,9 +50,12 @@ function validateFile(file: File): string | null {
 export default function RegionImageGallery({
     regionId,
     canUpload,
+    variant = "pane",
 }: {
     regionId: string;
     canUpload: boolean;
+    /** `pane`: schmales Panel auf der Karte, `page`: Abschnitt der Detailseite. */
+    variant?: "pane" | "page";
 }) {
     const { data: images, isLoading } = useRegionImages(regionId);
     const queryClient = useQueryClient();
@@ -138,10 +144,36 @@ export default function RegionImageGallery({
 
     const hasImages = !!images && images.length > 0;
 
+    // Ohne Bilder und ohne Upload-Recht gibt es im schmalen Kartenpanel nichts zu zeigen.
+    if (variant === "pane" && !isLoading && !hasImages && !canUpload) return null;
+
+    const uploadButton = canUpload && (hasImages || isUploading) && (
+        <Button
+            variant="outline"
+            size="sm"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={isUploading}
+        >
+            {isUploading ? (
+                <>
+                    <Loader2 className="animate-spin motion-reduce:animate-none" />
+                    <span className="tabular-nums">{uploadProgress !== null ? `${uploadProgress} %` : "Lädt…"}</span>
+                </>
+            ) : (
+                <>
+                    <PlusIcon />
+                    Hochladen
+                </>
+            )}
+        </Button>
+    );
+
+    const gridClass = variant === "page" ? "grid grid-cols-2 gap-2 sm:grid-cols-3" : "grid grid-cols-3 gap-1.5";
+
     return (
-        <div
-            className={`rounded-2xl bg-white/[0.03] border border-white/[0.06] px-5 py-4 ${isDragging ? "ring-2 ring-sky-500/50" : ""
-                }`}
+        <section
+            aria-label="Bilder"
+            className={cn("space-y-4 rounded-xl", isDragging && "outline-2 outline-offset-8 outline-sky-400/60")}
             onDragOver={(e) => {
                 if (!canUpload) return;
                 e.preventDefault();
@@ -155,66 +187,53 @@ export default function RegionImageGallery({
                 if (e.dataTransfer.files?.length) handleFiles(e.dataTransfer.files);
             }}
         >
-            <div className="flex items-center justify-between mb-3">
-                <div className="flex items-center gap-2">
-                    <ImageIcon size={12} className="text-neutral-500" />
-                    <p className="uppercase text-neutral-500 text-[10px] font-semibold tracking-widest">
-                        Bilder {hasImages && <span className="text-neutral-600">· {images!.length}</span>}
-                    </p>
+            {variant === "page" ? (
+                <SectionHeading id="bilder" title="Bilder" actions={uploadButton} />
+            ) : (
+                <div className="flex items-center justify-between gap-3">
+                    <h2 className="text-sm font-medium text-white">Bilder</h2>
+                    {uploadButton}
                 </div>
-                {canUpload && (
-                    <button
-                        onClick={() => fileInputRef.current?.click()}
-                        disabled={isUploading}
-                        className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-widest text-sky-300 hover:text-sky-200 transition-colors disabled:opacity-50"
-                    >
-                        {isUploading ? (
-                            <>
-                                <Loader2 size={12} className="animate-spin" />
-                                {uploadProgress !== null ? `${uploadProgress}%` : "Lade…"}
-                            </>
-                        ) : (
-                            <>
-                                <PlusIcon size={12} />
-                                Hochladen
-                            </>
-                        )}
-                    </button>
-                )}
-            </div>
+            )}
 
             {isLoading ? (
-                <div className="grid grid-cols-3 gap-1.5">
+                <div className={gridClass} aria-hidden>
                     {Array.from({ length: 3 }).map((_, i) => (
-                        <div key={i} className="aspect-square rounded-lg bg-white/[0.04] animate-pulse" />
+                        <div key={i} className="aspect-[4/3] animate-pulse rounded-lg bg-white/[0.05] motion-reduce:animate-none" />
                     ))}
                 </div>
             ) : !hasImages ? (
                 canUpload ? (
                     <button
+                        type="button"
                         onClick={() => fileInputRef.current?.click()}
                         disabled={isUploading}
-                        className="w-full py-8 rounded-xl border border-dashed border-white/10 hover:border-sky-500/40 hover:bg-sky-500/[0.04] transition-colors flex flex-col items-center gap-2 text-xs text-neutral-500 hover:text-sky-300 disabled:opacity-50"
+                        className="flex w-full flex-col items-center gap-1.5 rounded-xl border border-dashed border-white/[0.14] px-4 py-9 text-sm text-neutral-200 transition-colors hover:border-sky-400/50 hover:bg-white/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60 disabled:opacity-50"
                     >
-                        <UploadCloudIcon size={22} />
-                        <span>Bild hierher ziehen oder klicken</span>
-                        <span className="text-[10px] text-neutral-600">JPG, PNG, WebP, GIF · max. 10 MB</span>
+                        <UploadCloudIcon aria-hidden className="mb-1 size-6 text-neutral-400" />
+                        Zeig, was hier entstanden ist
+                        <span className="text-neutral-400">Bild ablegen oder auswählen. JPG, PNG, WebP oder GIF bis 10 MB.</span>
                     </button>
                 ) : (
-                    <p className="text-xs text-neutral-500 py-4 text-center">Keine Bilder vorhanden</p>
+                    <p className="rounded-xl border border-dashed border-white/[0.1] px-4 py-9 text-center text-sm text-neutral-400">
+                        Zu dieser Region gibt es noch keine Bilder.
+                    </p>
                 )
             ) : (
-                <div className="grid grid-cols-3 gap-1.5">
+                <div className={gridClass}>
                     {images!.map((img, idx) => (
                         <button
                             key={img.id}
+                            type="button"
                             onClick={() => setLightboxIdx(idx)}
-                            className="relative aspect-square rounded-lg overflow-hidden bg-white/[0.04] group"
+                            aria-label={`Bild ${idx + 1} von ${images!.length} vergrößern`}
+                            className="group relative aspect-[4/3] overflow-hidden rounded-lg bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                         >
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img
                                 src={img.url}
-                                alt={img.originalName ?? "Region Bild"}
-                                className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                                alt=""
+                                className="absolute inset-0 size-full object-cover transition-[filter] duration-200 group-hover:brightness-110"
                                 loading="lazy"
                             />
                         </button>
@@ -242,7 +261,10 @@ export default function RegionImageGallery({
                         image={images[lightboxIdx]}
                         total={images.length}
                         index={lightboxIdx}
-                        onClose={() => setLightboxIdx(null)}
+                        // Solange die Löschabfrage offen ist, gehört Escape ihr.
+                        onClose={() => {
+                            if (confirmDeleteId === null) setLightboxIdx(null);
+                        }}
                         onPrev={() => setLightboxIdx((i) => (i === null ? null : (i - 1 + images.length) % images.length))}
                         onNext={() => setLightboxIdx((i) => (i === null ? null : (i + 1) % images.length))}
                         canDelete={canUpload}
@@ -291,7 +313,7 @@ export default function RegionImageGallery({
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
-        </div>
+        </section>
     );
 }
 
@@ -320,10 +342,12 @@ function Lightbox({
     useEffect(() => setMounted(true), []);
 
     useEffect(() => {
-        if (total <= 1) return;
-
         const handleKeyDown = (event: KeyboardEvent) => {
-            if (event.key === "ArrowLeft") {
+            if (event.key === "Escape") {
+                onClose();
+            } else if (total <= 1) {
+                return;
+            } else if (event.key === "ArrowLeft") {
                 event.preventDefault();
                 onPrev();
             } else if (event.key === "ArrowRight") {
@@ -334,7 +358,7 @@ function Lightbox({
 
         window.addEventListener("keydown", handleKeyDown);
         return () => window.removeEventListener("keydown", handleKeyDown);
-    }, [onNext, onPrev, total]);
+    }, [onClose, onNext, onPrev, total]);
 
     if (!mounted) return null;
 
@@ -343,7 +367,10 @@ function Lightbox({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[100] bg-black/90 backdrop-blur-md flex items-center justify-center"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Bild ${index + 1} von ${total}`}
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/90"
             onClick={onClose}
         >
             <button
@@ -352,7 +379,8 @@ function Lightbox({
                     e.stopPropagation();
                     onClose();
                 }}
-                className="absolute top-4 right-4 z-10 bg-white/[0.08] hover:bg-white/[0.15] rounded-xl p-2 transition-colors"
+                autoFocus
+                className="absolute right-4 top-4 z-10 rounded-lg bg-white/10 p-2.5 transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
             >
                 <XIcon size={18} className="text-white" />
             </button>
@@ -364,7 +392,7 @@ function Lightbox({
                         onDelete();
                     }}
                     disabled={isDeleting}
-                    className="absolute top-4 left-4 z-10 flex items-center gap-2 bg-red-500/15 hover:bg-red-500/25 text-red-300 rounded-xl px-3 py-2 text-sm font-semibold transition-colors disabled:opacity-50"
+                    className="absolute left-4 top-4 z-10 flex items-center gap-2 rounded-lg bg-red-500/20 px-3 py-2.5 text-sm font-medium text-red-200 transition-colors hover:bg-red-500/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400 disabled:opacity-50"
                 >
                     {isDeleting ? <Loader2 size={14} className="animate-spin" /> : <Trash2Icon size={14} />}
                     Löschen
@@ -383,27 +411,27 @@ function Lightbox({
             />
 
             <div
-                className="absolute bottom-6 left-1/2 -translate-x-1/2 flex items-center gap-3 bg-white/[0.08] backdrop-blur rounded-full px-4 py-2 text-xs text-neutral-300"
+                className="absolute bottom-6 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-lg bg-neutral-900 p-1 text-sm text-neutral-200"
                 onClick={(e) => e.stopPropagation()}
             >
                 <button
                     aria-label="Vorheriges Bild"
                     onClick={onPrev}
                     disabled={total <= 1}
-                    className="hover:text-white disabled:opacity-30 disabled:cursor-not-allowed"
+                    className="rounded-md p-2 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 disabled:cursor-not-allowed disabled:opacity-30"
                 >
-                    ←
+                    <ChevronLeftIcon className="size-5" />
                 </button>
-                <span className="tabular-nums">
-                    {index + 1} / {total}
+                <span className="min-w-16 text-center tabular-nums">
+                    {index + 1} von {total}
                 </span>
                 <button
                     aria-label="Nächstes Bild"
                     onClick={onNext}
                     disabled={total <= 1}
-                    className="hover:text-white disabled:opacity-30 disabled:cursor-not-allowed"
+                    className="rounded-md p-2 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 disabled:cursor-not-allowed disabled:opacity-30"
                 >
-                    →
+                    <ChevronRightIcon className="size-5" />
                 </button>
             </div>
         </motion.div>,

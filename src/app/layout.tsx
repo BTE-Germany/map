@@ -48,7 +48,7 @@ export default async function RootLayout({
     const session = await getSession();
 
     return (
-        <html lang="en" className="dark bg-background text-foreground">
+        <html lang="de" className="dark bg-background text-foreground">
             <body
                 className={`${geistSans.variable} ${outfit.variable} ${geistMono.variable} antialiased bg-background`}
             >

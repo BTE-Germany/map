@@ -4,6 +4,9 @@ import { Layer, Map as MaplibreMap, Source } from "@vis.gl/react-maplibre";
 import "maplibre-gl/dist/maplibre-gl.css";
 import maplibregl from "maplibre-gl";
 import { DEFAULT_MAP_STYLE_URL } from "@/lib/mapStyles";
+import { boundsOf } from "@/lib/regionGeo";
+import { regionColorKey } from "@/lib/regionMeta";
+import useUserSettings from "@/stores/UserSettingsStore";
 
 const MAP_STYLE = DEFAULT_MAP_STYLE_URL;
 
@@ -11,9 +14,11 @@ interface Props {
     /** Polygon stored as [lat, lon][] */
     polygon: [number, number][];
     finished: boolean;
+    type?: string;
 }
 
-export default function RegionMiniMap({ polygon, finished }: Props) {
+export default function RegionMiniMap({ polygon, finished, type }: Props) {
+    const color = useUserSettings((state) => state.regionColors[regionColorKey({ type, finished })]);
     // Convert [lat, lon] → [lon, lat] for GeoJSON
     const coordinates = polygon.map(([lat, lon]) => [lon, lat] as [number, number]);
 
@@ -28,31 +33,19 @@ export default function RegionMiniMap({ polygon, finished }: Props) {
         ],
     };
 
-    function onMapLoad(e: any) {
-        const map = e.target;
-        let minLng = Infinity, minLat = Infinity, maxLng = -Infinity, maxLat = -Infinity;
-        for (const [lng, lat] of coordinates) {
-            if (lng < minLng) minLng = lng;
-            if (lat < minLat) minLat = lat;
-            if (lng > maxLng) maxLng = lng;
-            if (lat > maxLat) maxLat = lat;
-        }
-        map.fitBounds(
-            [[minLng, minLat], [maxLng, maxLat]],
-            { padding: 60, maxZoom: 16, duration: 0 }
-        );
-    }
-
-    const fillColor = finished ? "rgba(16,185,129,0.3)" : "rgba(59,130,246,0.3)";
-    const lineColor = finished ? "rgba(16,185,129,1)" : "rgba(59,130,246,1)";
+    const bounds = boundsOf(coordinates);
 
     return (
         <MaplibreMap
-            initialViewState={{ longitude: 10.45, latitude: 51.16, zoom: 5 }}
+            // Ausschnitt von Anfang an statt erst nach dem Laden aller Kacheln.
+            initialViewState={
+                bounds
+                    ? { bounds, fitBoundsOptions: { padding: 48, maxZoom: 16 } }
+                    : { longitude: 10.45, latitude: 51.16, zoom: 5 }
+            }
             mapLib={maplibregl as any}
             mapStyle={MAP_STYLE}
             attributionControl={false}
-            onLoad={onMapLoad}
             style={{ width: "100%", height: "100%" }}
             interactive={false}
         >
@@ -60,12 +53,12 @@ export default function RegionMiniMap({ polygon, finished }: Props) {
                 <Layer
                     id="region-fill"
                     type="fill"
-                    paint={{ "fill-color": fillColor }}
+                    paint={{ "fill-color": color, "fill-opacity": 0.35 }}
                 />
                 <Layer
                     id="region-line"
                     type="line"
-                    paint={{ "line-color": lineColor, "line-width": 2 }}
+                    paint={{ "line-color": color, "line-width": 2 }}
                 />
             </Source>
         </MaplibreMap>

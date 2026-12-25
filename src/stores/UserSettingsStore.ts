@@ -107,12 +107,15 @@ export function formatAreaWithMode(
     n: number,
     mode: AreaUnitMode
 ): { value: string; unit: string } {
+    const decimal = (value: number, digits: number) =>
+        value.toLocaleString("de-DE", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+
     if (mode === "full") {
-        if (n >= 1_000_000) return { value: (n / 1_000_000).toFixed(2), unit: "km²" };
-        if (n >= 10_000) return { value: (n / 10_000).toFixed(1), unit: "ha" };
-        return { value: n.toLocaleString("de-DE"), unit: "m²" };
+        if (n >= 1_000_000) return { value: decimal(n / 1_000_000, 2), unit: "km²" };
+        if (n >= 10_000) return { value: decimal(n / 10_000, 1), unit: "ha" };
+        return { value: decimal(n, 0), unit: "m²" };
     }
     // simple
-    if (n >= 100_000) return { value: (n / 1_000_000).toFixed(2), unit: "km²" };
-    return { value: n.toLocaleString("de-DE"), unit: "m²" };
+    if (n >= 100_000) return { value: decimal(n / 1_000_000, 2), unit: "km²" };
+    return { value: decimal(n, 0), unit: "m²" };
 }

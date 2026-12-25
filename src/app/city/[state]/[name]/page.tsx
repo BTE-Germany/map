@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 
 import { getCityStats } from "@/actions/stats/GetCityStats";
 import CityStatsView from "@/components/city/CityStatsView";
+import { formatArea } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
@@ -35,12 +36,6 @@ function decodeSegment(segment: string) {
 async function loadCity(params: Promise<{ state: string; name: string }>) {
     const { state, name } = await params;
     return loadCityStats(decodeSegment(state), decodeSegment(name));
-}
-
-function formatArea(area: number) {
-    if (area >= 1_000_000) return `${(area / 1_000_000).toFixed(2)} km²`;
-    if (area >= 10_000) return `${(area / 10_000).toFixed(1)} ha`;
-    return `${Math.round(area).toLocaleString("de-DE")} m²`;
 }
 
 export async function generateMetadata({

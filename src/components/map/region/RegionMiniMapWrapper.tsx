@@ -7,9 +7,11 @@ const RegionMiniMap = dynamic(() => import("@/components/map/region/RegionMiniMa
 export default function RegionMiniMapWrapper({
     polygon,
     finished,
+    type,
 }: {
     polygon: [number, number][];
     finished: boolean;
+    type?: string;
 }) {
-    return <RegionMiniMap polygon={polygon} finished={finished} />;
+    return <RegionMiniMap polygon={polygon} finished={finished} type={type} />;
 }

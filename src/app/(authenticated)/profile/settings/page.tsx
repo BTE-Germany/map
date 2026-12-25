@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import {
-    RulerIcon, SettingsIcon, CuboidIcon, LockIcon, PaletteIcon, RotateCcwIcon, ShieldIcon, MapIcon,
-} from "lucide-react";
+import { LockIcon, RotateCcwIcon } from "lucide-react";
+import { PANEL } from "@/components/common/panel";
+import SectionHeading from "@/components/common/SectionHeading";
 import { usePrivacy } from "@/dataHooks/privacy/usePrivacy";
 import { useSession } from "next-auth/react";
 import { cn } from "@/lib/utils";
@@ -14,9 +14,7 @@ import useUserSettings, {
     type RegionColorKey,
 } from "@/stores/UserSettingsStore";
 import { hasPermission, PERMISSIONS } from "@/lib/permissions";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -26,11 +24,11 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 /* ─── Section registry ──────────────────────────────────────────── */
 
 const SECTIONS = [
-    { id: "einheiten", label: "Einheiten", icon: RulerIcon },
-    { id: "regionenfarben", label: "Regionenfarben", icon: PaletteIcon },
-    { id: "karte", label: "Karte", icon: MapIcon },
-    { id: "3d-ansicht", label: "3D-Ansicht", icon: CuboidIcon },
-    { id: "datenschutz", label: "Datenschutz", icon: ShieldIcon },
+    { id: "einheiten", label: "Einheiten" },
+    { id: "regionenfarben", label: "Regionenfarben" },
+    { id: "karte", label: "Karte" },
+    { id: "3d-ansicht", label: "3D-Ansicht" },
+    { id: "datenschutz", label: "Datenschutz" },
     // Add more sections here as the settings page grows.
 ] as const;
 
@@ -62,60 +60,49 @@ const AREA_UNIT_OPTIONS: {
 
 function TableOfContents({ activeId }: { activeId: SectionId | null }) {
     return (
-        <aside className="hidden lg:block w-52 shrink-0">
-            <div className="sticky top-24">
-                <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-3 px-3">
-                    Inhalt
-                </p>
-                <nav className="space-y-0.5">
-                    {SECTIONS.map(({ id, label, icon: Icon }) => (
-                        <a
-                            key={id}
-                            href={`#${id}`}
-                            className={cn(
-                                "flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm transition-colors",
-                                activeId === id
-                                    ? "bg-primary/10 text-primary font-semibold"
-                                    : "text-muted-foreground hover:text-foreground hover:bg-accent"
-                            )}
-                        >
-                            <Icon size={14} className="shrink-0" />
-                            {label}
-                        </a>
-                    ))}
-                </nav>
-            </div>
+        <aside className="hidden w-48 shrink-0 lg:block">
+            <nav aria-label="Einstellungen" className="sticky top-10 -ml-3 space-y-0.5">
+                {SECTIONS.map(({ id, label }) => (
+                    <a
+                        key={id}
+                        href={`#${id}`}
+                        aria-current={activeId === id ? "true" : undefined}
+                        className={cn(
+                            "block rounded-lg px-3 py-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60",
+                            activeId === id
+                                ? "bg-white/[0.07] font-medium text-white"
+                                : "text-neutral-400 hover:bg-white/[0.04] hover:text-neutral-100"
+                        )}
+                    >
+                        {label}
+                    </a>
+                ))}
+            </nav>
         </aside>
     );
 }
 
 /* ─── Reusable section wrapper ──────────────────────────────────── */
 
+/** Heading above one panel; the panel's children are divided rows. */
 function SettingsSection({
     id,
     title,
     description,
-    icon: Icon,
+    footer,
     children,
 }: {
     id: SectionId;
     title: string;
     description: string;
-    icon: React.ElementType;
+    footer?: React.ReactNode;
     children: React.ReactNode;
 }) {
     return (
-        <section id={id} className="scroll-mt-28">
-            <div className="flex items-start gap-3 mb-5">
-                <div className="mt-0.5 flex items-center justify-center size-8 rounded-lg bg-primary/10 shrink-0">
-                    <Icon size={15} className="text-primary" />
-                </div>
-                <div>
-                    <h2 className="text-base font-semibold">{title}</h2>
-                    <p className="text-sm text-muted-foreground">{description}</p>
-                </div>
-            </div>
-            <div className="sm:pl-11">{children}</div>
+        <section aria-labelledby={`${id}-titel`} id={id} className="scroll-mt-10 space-y-4">
+            <SectionHeading id={`${id}-titel`} title={title} description={description} />
+            <div className={`${PANEL} divide-y divide-white/[0.06] overflow-hidden`}>{children}</div>
+            {footer}
         </section>
     );
 }
@@ -149,17 +136,15 @@ function OptionCard<T extends string>({
     return (
         <div
             className={cn(
-                "relative rounded-xl border transition-all duration-150",
-                selected
-                    ? "border-primary/50 bg-primary/5 ring-1 ring-primary/30"
-                    : "border-border bg-card hover:border-border/80 hover:bg-accent/40"
+                "relative transition-colors duration-150",
+                selected ? "bg-white/[0.04]" : "hover:bg-white/[0.02]"
             )}
         >
-            <RadioGroupItem id={id} value={value} className="absolute right-4 top-4" />
+            <RadioGroupItem id={id} value={value} className="absolute left-5 top-[1.15rem] border-neutral-500 data-[state=checked]:border-sky-400 [&_svg]:fill-sky-400" />
 
-            <Label htmlFor={id} className="block cursor-pointer px-4 py-3.5 font-normal">
-                <p className="pr-7 text-sm font-semibold">{title}</p>
-                <p className="mt-0.5 pr-7 text-sm text-muted-foreground">{description}</p>
+            <Label htmlFor={id} className="block cursor-pointer py-4 pl-12 pr-5 font-normal">
+                <p className="text-sm font-medium text-neutral-100">{title}</p>
+                <p className="mt-1 text-sm leading-normal text-neutral-400">{description}</p>
                 {badge && <div className="mt-2.5">{badge}</div>}
             </Label>
         </div>
@@ -186,36 +171,29 @@ function ToggleRow({
     badge?: React.ReactNode;
 }) {
     return (
-        <div
-            className={cn(
-                "flex flex-col gap-3 rounded-xl border px-4 py-3.5 transition-colors sm:flex-row sm:items-start sm:gap-4",
-                locked
-                    ? "border-border/60 bg-muted/30 opacity-70"
-                    : "border-border bg-card"
-            )}
-        >
+        <div className="flex items-start gap-5 px-5 py-4">
             <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
-                    <p className="font-semibold text-sm">{label}</p>
+                    <p className="text-sm font-medium text-neutral-100">{label}</p>
                     {badge}
                 </div>
-                <p className="text-sm text-muted-foreground mt-0.5">{description}</p>
+                <p className="mt-1 max-w-[65ch] text-sm text-neutral-400">{description}</p>
             </div>
 
             {locked ? (
                 <Tooltip>
                     <TooltipTrigger asChild>
-                        <div
+                        <button
+                            type="button"
                             aria-disabled
-                            className="relative inline-flex h-6 w-11 shrink-0 items-center justify-center rounded-full bg-muted-foreground/20 cursor-not-allowed sm:mt-1"
+                            aria-label={`${label}: nur mit Plus verfügbar`}
+                            className="mt-0.5 flex size-7 shrink-0 cursor-not-allowed items-center justify-center rounded-md bg-white/[0.06] text-neutral-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60"
                         >
-                            <div className="p-1 bg-neutral-500/50 rounded-full">
-                                <LockIcon className="text-white size-3" />
-                            </div>
-                        </div>
+                            <LockIcon aria-hidden className="size-3.5" />
+                        </button>
                     </TooltipTrigger>
                     <TooltipContent>
-                        <p>Plus-Feature</p>
+                        <p>Nur mit Plus verfügbar</p>
                     </TooltipContent>
                 </Tooltip>
             ) : (
@@ -224,7 +202,7 @@ function ToggleRow({
                     disabled={disabled}
                     onCheckedChange={onChange}
                     aria-label={label}
-                    className="shrink-0 sm:mt-1"
+                    className="mt-0.5 data-[state=checked]:bg-sky-600 dark:data-[state=unchecked]:bg-neutral-600"
                 />
             )}
         </div>
@@ -240,22 +218,22 @@ const REGION_COLOR_OPTIONS: {
 }[] = [
         {
             key: "finished",
-            title: "Fertiggestellte Regionen",
+            title: "Fertig",
             description: "Diese Regionen sind bereits vollständig gebaut.",
         },
         {
             key: "inProgress",
-            title: "In Bearbeitung",
+            title: "Im Bau",
             description: "In diesen Regionen wird aktuell noch gebaut.",
         },
         {
             key: "plot",
-            title: "Plotregionen",
+            title: "Plot",
             description: "Für Plots vorgesehen und noch nicht vollständig gebaut.",
         },
         {
             key: "event",
-            title: "Eventregionen",
+            title: "Event",
             description: "In diesen Regionen haben Bauevents stattgefunden.",
         },
     ];
@@ -265,7 +243,7 @@ function RegionSwatch({ color }: { color: string }) {
     return (
         <span
             aria-hidden
-            className="relative block size-10 shrink-0 overflow-hidden rounded-lg border-2"
+            className="relative block size-9 shrink-0 overflow-hidden rounded-md border-2"
             style={{ borderColor: color }}
         >
             <span className="absolute inset-0 opacity-35" style={{ backgroundColor: color }} />
@@ -291,47 +269,43 @@ function RegionColorRow({
     const inputId = `region-color-${title.replace(/\s+/g, "-").toLowerCase()}`;
 
     return (
-        <Card className="gap-0 py-0">
-            <CardContent className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3.5">
-                <RegionSwatch color={color} />
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-3 px-5 py-4">
+            <RegionSwatch color={color} />
 
-                <div className="min-w-0 flex-1">
-                    <Label htmlFor={inputId} className="cursor-pointer text-sm font-semibold">
-                        {title}
-                    </Label>
-                    <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>
-                </div>
+            <div className="min-w-0 flex-1">
+                <Label htmlFor={inputId} className="cursor-pointer text-sm font-medium text-neutral-100">
+                    {title}
+                </Label>
+                <p className="mt-1 text-sm text-neutral-400">{description}</p>
+            </div>
 
-                <div className="ml-auto flex items-center gap-2">
-                    <Badge variant="outline" className="font-mono text-muted-foreground tabular-nums">
-                        {color}
-                    </Badge>
-                    <Input
-                        id={inputId}
-                        type="color"
-                        value={color}
-                        onChange={(e) => onChange(e.target.value)}
-                        className="h-9 w-12 cursor-pointer p-1"
-                    />
-                    <Tooltip>
-                        <TooltipTrigger asChild>
-                            <Button
-                                variant="ghost"
-                                size="icon-sm"
-                                disabled={isDefault}
-                                onClick={onReset}
-                                aria-label={`Farbe für „${title}“ auf den Standard zurücksetzen`}
-                            >
-                                <RotateCcwIcon />
-                            </Button>
-                        </TooltipTrigger>
-                        <TooltipContent>
-                            <p>{isDefault ? "Standardfarbe" : "Auf Standard zurücksetzen"}</p>
-                        </TooltipContent>
-                    </Tooltip>
-                </div>
-            </CardContent>
-        </Card>
+            <div className="ml-auto flex items-center gap-2">
+                <span className="hidden font-mono text-xs tabular-nums text-neutral-400 sm:inline">{color}</span>
+                <Input
+                    id={inputId}
+                    type="color"
+                    value={color}
+                    onChange={(e) => onChange(e.target.value)}
+                    className="h-9 w-12 cursor-pointer p-1"
+                />
+                <Tooltip>
+                    <TooltipTrigger asChild>
+                        <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            disabled={isDefault}
+                            onClick={onReset}
+                            aria-label={`Farbe für „${title}“ auf den Standard zurücksetzen`}
+                        >
+                            <RotateCcwIcon />
+                        </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>
+                        <p>{isDefault ? "Standardfarbe" : "Auf Standard zurücksetzen"}</p>
+                    </TooltipContent>
+                </Tooltip>
+            </div>
+        </div>
     );
 }
 
@@ -343,7 +317,7 @@ function ExamplePills({ examples }: { examples: string[] }) {
             {examples.map((ex) => (
                 <span
                     key={ex}
-                    className="inline-flex items-center rounded-md bg-muted px-2 py-0.5 text-xs font-mono font-medium text-muted-foreground"
+                    className="rounded-md bg-white/[0.06] px-2 py-0.5 text-xs tabular-nums text-neutral-300"
                 >
                     {ex}
                 </span>
@@ -392,34 +366,23 @@ export default function SettingsPage() {
     }, []);
 
     return (
-        <div className="container mx-auto px-4 md:px-0">
-            {/* Page header */}
-            <div className="mb-8 flex items-start gap-3 sm:items-center">
-                <SettingsIcon size={20} className="text-muted-foreground" />
-                <div>
-                    <h1 className="text-xl font-bold">Einstellungen</h1>
-                    <p className="text-sm text-muted-foreground">
-                        Passe die Darstellung und das Verhalten der Karte an.
-                    </p>
-                </div>
-            </div>
-
-            <div className="flex flex-col gap-8 lg:flex-row lg:gap-10">
+        <div>
+            <h2 className="sr-only">Einstellungen</h2>
+            <div className="flex gap-12">
                 <TableOfContents activeId={activeSection} />
 
                 {/* Settings content */}
-                <div className="flex-1 min-w-0 space-y-12">
+                <div className="min-w-0 max-w-3xl flex-1 space-y-14">
                     {/* ── Einheiten ───────────────────────────────── */}
                     <SettingsSection
                         id="einheiten"
                         title="Einheiten"
                         description="Lege fest, in welcher Einheit Flächen angezeigt werden."
-                        icon={RulerIcon}
                     >
                         <RadioGroup
                             value={areaUnit}
                             onValueChange={(value) => setAreaUnit(value as AreaUnitMode)}
-                            className="gap-2.5"
+                            className="gap-0 divide-y divide-white/[0.06]"
                         >
                             {AREA_UNIT_OPTIONS.map((opt) => (
                                 <OptionCard
@@ -439,23 +402,9 @@ export default function SettingsPage() {
                         id="regionenfarben"
                         title="Regionenfarben"
                         description="Lege fest, in welchen Farben die Regionen auf der Karte gezeichnet werden."
-                        icon={PaletteIcon}
-                    >
-                        <div className="space-y-2.5">
-                            {REGION_COLOR_OPTIONS.map((opt) => (
-                                <RegionColorRow
-                                    key={opt.key}
-                                    title={opt.title}
-                                    description={opt.description}
-                                    color={regionColors[opt.key]}
-                                    isDefault={regionColors[opt.key] === DEFAULT_REGION_COLORS[opt.key]}
-                                    onChange={(color) => setRegionColor(opt.key, color)}
-                                    onReset={() => setRegionColor(opt.key, DEFAULT_REGION_COLORS[opt.key])}
-                                />
-                            ))}
-
-                            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                                <p className="text-xs text-muted-foreground">
+                        footer={
+                            <div className="flex flex-wrap items-center justify-between gap-3">
+                                <p className="text-sm text-neutral-400">
                                     Änderungen gelten sofort und nur in diesem Browser.
                                 </p>
                                 <Button
@@ -468,7 +417,19 @@ export default function SettingsPage() {
                                     Alle zurücksetzen
                                 </Button>
                             </div>
-                        </div>
+                        }
+                    >
+                        {REGION_COLOR_OPTIONS.map((opt) => (
+                            <RegionColorRow
+                                key={opt.key}
+                                title={opt.title}
+                                description={opt.description}
+                                color={regionColors[opt.key]}
+                                isDefault={regionColors[opt.key] === DEFAULT_REGION_COLORS[opt.key]}
+                                onChange={(color) => setRegionColor(opt.key, color)}
+                                onReset={() => setRegionColor(opt.key, DEFAULT_REGION_COLORS[opt.key])}
+                            />
+                        ))}
                     </SettingsSection>
 
                     {/* ── Karte ───────────────────────────────────── */}
@@ -476,7 +437,6 @@ export default function SettingsPage() {
                         id="karte"
                         title="Karte"
                         description="Lege fest, wie sich die Karte beim Öffnen und Schließen von Regionen verhält."
-                        icon={MapIcon}
                     >
                         <ToggleRow
                             label="Beim Schließen zur vorherigen Ansicht zurückkehren"
@@ -491,28 +451,19 @@ export default function SettingsPage() {
                         id="3d-ansicht"
                         title="3D-Ansicht"
                         description="Zeige zu jeder Region eine fotorealistische 3D-Karte von Google."
-                        icon={CuboidIcon}
                     >
                         <ToggleRow
-                            label="3D-Karte in der Region-Ansicht anzeigen"
+                            label="3D-Karte bei Regionen anzeigen"
                             description={
                                 canUse3D
-                                    ? "Lädt eine 3D-Karte mit dem Region-Polygon in jeder Detail-/Seitenansicht."
-                                    : "Dieses Feature ist nur mit dem Plus-Rang verfügbar."
+                                    ? "Lädt zu jeder geöffneten Region eine 3D-Karte mit ihrem Umriss. Dabei werden Daten an Google gesendet."
+                                    : "Mit dem Plus-Rang kannst du Regionen als 3D-Luftbild ansehen."
                             }
                             checked={canUse3D && show3DMap}
                             locked={!canUse3D}
                             onChange={setShow3DMap}
                             badge={
-                                <span
-                                    className={cn(
-                                        "inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-widest px-1.5 py-0.5 rounded",
-                                        canUse3D
-                                            ? "text-amber-500 bg-amber-500/15"
-                                            : "text-muted-foreground bg-muted"
-                                    )}
-                                >
-                                    {!canUse3D && <LockIcon size={9} />}
+                                <span className="rounded-md bg-amber-400/15 px-1.5 py-0.5 text-xs font-medium text-amber-300">
                                     Plus
                                 </span>
                             }
@@ -524,11 +475,10 @@ export default function SettingsPage() {
                         id="datenschutz"
                         title="Datenschutz"
                         description="Lege fest, welche Daten andere Spieler von dir auf der Karte sehen können."
-                        icon={ShieldIcon}
                     >
                         <ToggleRow
                             label="Eigene Position auf der Karte verbergen"
-                            description="Wenn aktiviert, wird dein Avatar nicht mehr live auf der Karte angezeigt — sinnvoll z. B. wenn du deinen Wohnort baust."
+                            description="Wenn aktiviert, wird dein Avatar nicht mehr live auf der Karte angezeigt. Sinnvoll zum Beispiel, wenn du deinen Wohnort baust."
                             checked={!!privacy.data?.hideOnMap}
                             disabled={privacy.isLoading || privacy.isUpdating}
                             onChange={(v) => privacy.setHideOnMap(v)}

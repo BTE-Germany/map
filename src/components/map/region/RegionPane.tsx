@@ -1,9 +1,5 @@
-import { AnimatePresence, motion } from "motion/react";
-import {
-    HouseIcon, LandPlotIcon, XIcon, MapPinIcon,
-    CalendarIcon, CheckCircle2Icon, ClockIcon, LayersIcon, ArrowRightIcon, PencilRulerIcon,
-    Loader2, NavigationIcon, Trash2Icon, AlertTriangleIcon, SparklesIcon,
-} from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AlertTriangleIcon, Loader2, NavigationIcon, PencilRulerIcon, Trash2Icon, XIcon } from "lucide-react";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { teleportToRegion } from "@/actions/teleport/Teleport";
@@ -23,11 +19,17 @@ import { useMcUser } from "@/dataHooks/minecraft/useMcUser";
 import SanitizedHtml from "@/components/common/SanitizedHtml";
 import { useSession } from "next-auth/react";
 import type { LandUseStats } from "@/db/schema";
-import { stateCodeToName } from "@/lib/federalStates";
+import { placeLabel } from "@/lib/regionMeta";
 import useUserSettings, { formatAreaWithMode } from "@/stores/UserSettingsStore";
 import RegionImageGallery from "@/components/map/region/RegionImageGallery";
 import Region3DMap from "@/components/map/region/Region3DMap";
 import { scoreRegion } from "@/lib/scoring";
+import { formatDate, formatNumber } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { TeamMemberLink } from "@/components/region/BuilderTeam";
+import LanduseBreakdown from "@/components/region/LanduseBreakdown";
+import { RegionStatus } from "@/components/region/RegionStatus";
 
 type BoundsTuple = [number, number, number, number];
 
@@ -35,294 +37,58 @@ const isFiniteBounds = (bounds: BoundsTuple): boolean => {
     return bounds.every((value) => Number.isFinite(value));
 };
 
-function formatDate(date: Date | string | null | undefined): string {
-    if (!date) return "–";
-    return new Date(date).toLocaleDateString("de-DE", { day: "2-digit", month: "short", year: "numeric" });
-}
+/** Teammitglied, dessen Name erst nachgeladen wird. */
+function PaneTeamMember({ uuid, creator }: { uuid: string; creator: boolean }) {
+    const { data, isLoading } = useMcUser(uuid);
 
-const LANDUSE_CONFIG: { key: keyof LandUseStats; label: string; color: string }[] = [
-    { key: "residential", label: "Wohngebiet", color: "#f97316" },
-    { key: "forest", label: "Wald", color: "#16a34a" },
-    { key: "farmland", label: "Landwirtschaft", color: "#a3e635" },
-    { key: "water", label: "Wasser", color: "#3b82f6" },
-    { key: "industrial", label: "Gewerbe", color: "#94a3b8" },
-    { key: "park", label: "Park / Grün", color: "#4ade80" },
-];
-
-const TYPE_CONFIG: Record<string, { label: string; textColor: string; dotColor: string }> = {
-    default: { label: "Standard", textColor: "text-sky-400", dotColor: "bg-sky-400" },
-    plot: { label: "Plot", textColor: "text-emerald-400", dotColor: "bg-emerald-400" },
-    event: { label: "Event", textColor: "text-amber-400", dotColor: "bg-amber-400" },
-};
-
-function LandUseSection({ landuse, totalArea, areaMode }: { landuse: LandUseStats; totalArea: number; areaMode: import("@/stores/UserSettingsStore").AreaUnitMode }) {
-    const categorized = LANDUSE_CONFIG.map(cfg => ({
-        ...cfg,
-        value: landuse[cfg.key],
-    })).filter(d => d.value > 0);
-
-    const categorizedSum = categorized.reduce((s, d) => s + d.value, 0);
-    const other = Math.max(0, totalArea - categorizedSum);
-
-    const data = [
-        ...categorized,
-        ...(other > 1 ? [{ key: "other" as const, label: "Sonstiges", color: "#3f3f46", value: other }] : []),
-    ];
-
-    const totalValue = data.reduce((s, d) => s + d.value, 0);
-    if (data.length === 0 || totalValue === 0) return null;
-
-    return (
-        <div>
-            <div className="flex items-center gap-2 mb-3">
-                <LayersIcon size={12} className="text-neutral-500" />
-                <p className="uppercase text-neutral-500 text-[10px] font-semibold tracking-widest">
-                    Flächennutzung
-                </p>
-            </div>
-
-            {/* Stacked bar */}
-            <div className="h-2 w-full rounded-full overflow-hidden flex mb-4" style={{ gap: "1px" }}>
-                {data.map(d => {
-                    const pct = (d.value / totalValue) * 100;
-                    return (
-                        <div
-                            key={d.key}
-                            title={`${d.label}: ${pct.toFixed(1)}%`}
-                            style={{ width: `${pct}%`, backgroundColor: d.color, flexShrink: 0 }}
-                        />
-                    );
-                })}
-            </div>
-
-            {/* Breakdown rows */}
-            <div className="space-y-2">
-                {data.map(d => {
-                    const pct = (d.value / totalValue) * 100;
-                    const area = formatAreaWithMode(d.value, areaMode);
-                    return (
-                        <div key={d.key} className="flex items-center gap-2.5 text-xs">
-                            <span
-                                className="size-2 rounded-[3px] shrink-0"
-                                style={{ backgroundColor: d.color }}
-                            />
-                            <span className="text-neutral-400 flex-1 truncate">{d.label}</span>
-                            <span className="text-neutral-600 tabular-nums text-[11px]">
-                                {area.value} {area.unit}
-                            </span>
-                            <span className="text-neutral-300 tabular-nums font-medium w-9 text-right">
-                                {pct.toFixed(1)}%
-                            </span>
-                        </div>
-                    );
-                })}
-            </div>
-        </div>
-    );
-}
-
-/**
- * Verlinkt einen Builder auf sein Profil. `prefetch` bleibt aus: die
- * Profilseite aggregiert alle Regionen, das lohnt sich nicht auf Verdacht für
- * jedes Teammitglied einer angeklickten Region.
- */
-function BuilderProfileLink({
-    uuid,
-    className,
-    style,
-    children,
-}: {
-    uuid: string;
-    className?: string;
-    style?: React.CSSProperties;
-    children: React.ReactNode;
-}) {
-    const { data } = useMcUser(uuid);
-    const label = data?.username ?? uuid.slice(0, 8);
-
-    return (
-        <Link
-            href={`/builder/${uuid}`}
-            prefetch={false}
-            title={`Statistiken von ${label}`}
-            aria-label={`Builderprofil von ${label} öffnen`}
-            className={className}
-            style={style}
-        >
-            {children}
-        </Link>
-    );
-}
-
-function BuilderAvatar({ uuid, size = 9 }: { uuid: string; size?: number }) {
-    const { data } = useMcUser(uuid);
-    if (!data) return <div className={`size-${size} rounded-full bg-neutral-800 animate-pulse shrink-0`} />;
-    return (
-        <img
-            src={data.avatar}
-            alt={data.username}
-            className={`size-${size} rounded-full shrink-0`}
-        />
-    );
-}
-
-function BuilderAvatarStack({
-    creatorUUID,
-    builders,
-    isLoading,
-}: {
-    creatorUUID: string;
-    builders: string[];
-    isLoading: boolean;
-}) {
-    const [hovered, setHovered] = useState(false);
-    const { data: ownerData, isLoading: isOwnerLoading } = useMcUser(creatorUUID);
-    const allUUIDs = [creatorUUID, ...builders];
-
-    if (isLoading || isOwnerLoading) {
+    if (isLoading) {
         return (
-            <div className="flex items-center gap-3">
-                <div className="size-9 rounded-full bg-neutral-800 animate-pulse" />
-                <div className="space-y-1">
-                    <div className="w-16 h-2.5 bg-neutral-800 animate-pulse rounded" />
-                    <div className="w-24 h-3.5 bg-neutral-800 animate-pulse rounded" />
-                </div>
+            <div aria-hidden className="flex items-center gap-3 py-1.5">
+                <div className={cn(SKELETON, "size-8")} />
+                <div className={cn(SKELETON, "h-4 w-28")} />
             </div>
         );
     }
 
     return (
-        <div
-            className="relative flex items-center gap-3"
-            onMouseEnter={() => setHovered(true)}
-            onMouseLeave={() => setHovered(false)}
-        >
-            {/* Overlapping avatar stack — jeder Avatar führt aufs Builderprofil.
-                Am Zeigegerät sind sie der einzige stabile Klickpunkt: die
-                Namensliste erscheint erst beim Hovern und fehlt auf Touch. */}
-            <div className="flex items-center">
-                {allUUIDs.map((uuid, i) => (
-                    <BuilderProfileLink
-                        key={uuid}
-                        uuid={uuid}
-                        className="relative rounded-full ring-2 ring-transparent transition-[box-shadow] hover:z-10 hover:ring-sky-400/70 focus-visible:outline-none focus-visible:ring-sky-400"
-                        style={{ marginLeft: i === 0 ? 0 : -10, zIndex: allUUIDs.length - i }}
-                    >
-                        <BuilderAvatar uuid={uuid} size={9} />
-                    </BuilderProfileLink>
-                ))}
-            </div>
-
-            {/* Name area */}
-            <div className="overflow-hidden">
-                <p className="text-[10px] uppercase tracking-widest text-neutral-600 font-semibold">
-                    {hovered ? "Team" : "Erstellt von"}
-                </p>
-                <AnimatePresence mode="wait">
-                    {hovered ? (
-                        <motion.div
-                            key="all"
-                            initial={{ opacity: 0, y: 4 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            exit={{ opacity: 0, y: -4 }}
-                            transition={{ duration: 0.15 }}
-                            className="flex flex-wrap gap-x-1.5 gap-y-0.5"
-                        >
-                            {allUUIDs.map((uuid) => (
-                                <BuilderName key={uuid} uuid={uuid} isCreator={uuid === creatorUUID} />
-                            ))}
-                        </motion.div>
-                    ) : (
-                        <motion.p
-                            key="creator"
-                            initial={{ opacity: 0, y: 4 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            exit={{ opacity: 0, y: -4 }}
-                            transition={{ duration: 0.15 }}
-                            className="text-sm font-semibold text-neutral-200"
-                        >
-                            {ownerData?.username}
-                            {builders.length > 0 && (
-                                <span className="ml-1.5 text-xs font-normal text-neutral-500">
-                                    +{builders.length}
-                                </span>
-                            )}
-                        </motion.p>
-                    )}
-                </AnimatePresence>
-            </div>
-        </div>
+        <TeamMemberLink
+            creator={creator}
+            member={{
+                uuid,
+                username: data?.username ?? uuid.slice(0, 8),
+                avatar: data?.avatar ?? `https://minotar.net/helm/${uuid}`,
+            }}
+        />
     );
 }
 
-function BuilderName({ uuid, isCreator }: { uuid: string; isCreator: boolean }) {
-    const { data } = useMcUser(uuid);
-    if (!data) return null;
+const SKELETON = "animate-pulse rounded-md bg-white/[0.07] motion-reduce:animate-none";
+
+function PaneSection({ title, children }: { title: string; children: React.ReactNode }) {
     return (
-        <Link
-            href={`/builder/${uuid}`}
-            prefetch={false}
-            className={`text-sm font-semibold underline-offset-4 transition-colors hover:text-sky-300 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/50 ${isCreator ? "text-neutral-200" : "text-neutral-400"
-                }`}
-        >
-            {data.username}
-        </Link>
+        <section className="space-y-3">
+            <h2 className="text-sm font-medium text-white">{title}</h2>
+            {children}
+        </section>
     );
 }
 
-function StatCard({
-    icon, label, children, isLoading, accent,
-}: {
-    icon: React.ReactNode;
-    label: string;
-    children: React.ReactNode;
-    isLoading: boolean;
-    accent?: string;
-}) {
+function Figure({ label, value, unit, detail }: { label: string; value: string; unit?: string; detail?: string }) {
     return (
-        <div className="relative rounded-2xl bg-white/[0.04] border border-white/[0.07] px-5 py-4 overflow-hidden">
-            <div className="flex items-center gap-1.5 text-neutral-500 mb-2.5">
-                {icon}
-                <p className="text-[10px] font-semibold uppercase tracking-widest">{label}</p>
-            </div>
-            {isLoading ? (
-                <div className="w-2/3 h-8 bg-neutral-800 animate-pulse rounded-lg" />
-            ) : (
-                <div className="min-h-9 flex items-end">{children}</div>
-            )}
-            {accent && (
-                <div
-                    className="absolute -right-6 -bottom-6 size-20 rounded-full blur-2xl opacity-30"
-                    style={{ backgroundColor: accent }}
-                />
-            )}
-        </div>
-    );
-}
-
-function MetaChip({
-    label, children, isLoading,
-}: {
-    label: string;
-    children: React.ReactNode;
-    isLoading: boolean;
-}) {
-    return (
-        <div className="rounded-xl bg-white/[0.03] border border-white/[0.06] px-4 py-3">
-            <p className="text-[10px] font-semibold uppercase tracking-widest text-neutral-600 mb-1.5">
-                {label}
-            </p>
-            {isLoading ? (
-                <div className="w-1/2 h-4 bg-neutral-800 animate-pulse rounded" />
-            ) : (
-                children
-            )}
+        <div className="min-w-0 px-4 first:pl-0 last:pr-0">
+            <dt className="text-sm text-neutral-400">{label}</dt>
+            <dd className="mt-1 text-xl font-semibold tracking-tight tabular-nums text-white sm:text-2xl">
+                {value}
+                {unit && <span className="ml-1 text-sm font-medium text-neutral-300">{unit}</span>}
+            </dd>
+            {detail && <dd className="mt-0.5 text-sm tabular-nums text-neutral-400">{detail}</dd>}
         </div>
     );
 }
 
 export default function RegionPane() {
     const regionPageStore = useRegionPane();
+    const reduceMotion = useReducedMotion();
     const { data: sessionData } = useSession();
 
     const { mainMap: map } = useMap();
@@ -421,7 +187,7 @@ export default function RegionPane() {
                         : {
                               top: padding + 50,
                               bottom: padding,
-                              left: Math.min(window.innerWidth * 0.4, 560) + padding,
+                              left: Math.min(window.innerWidth * 0.4, 480) + padding,
                               right: padding,
                           },
                     duration: 1000,
@@ -435,8 +201,6 @@ export default function RegionPane() {
     const area = region?.area ? parseFloat(region.area) : 0;
     const formattedArea = formatAreaWithMode(area, areaUnit);
     const regionScore = region ? scoreRegion(region) : null;
-    const typeConfig = TYPE_CONFIG[region?.type ?? "default"] ?? TYPE_CONFIG.default;
-
     const createdAt = region?.createdAt ? new Date(region.createdAt) : null;
     const modifiedAt = region?.modifiedAt ? new Date(region.modifiedAt) : null;
     const showModified =
@@ -445,308 +209,201 @@ export default function RegionPane() {
         Math.abs(modifiedAt.getTime() - createdAt.getTime()) > 60_000;
 
     return (
-        <AnimatePresence>
-            {regionPageStore.open && (
-                <motion.div className="absolute inset-x-0 bottom-0 h-[min(85vh,720px)] p-2 z-50 md:top-0 md:bottom-auto md:inset-x-auto md:left-0 md:h-full md:w-[min(40%,560px)] md:p-4">
+        <>
+            <AnimatePresence>
+                {regionPageStore.open && (
                     <motion.div
-                        className="scrollbar-thin relative h-full w-full bg-neutral-950/80 md:bg-neutral-950/75 backdrop-blur-2xl overflow-y-auto rounded-t-2xl md:rounded-2xl border border-white/[0.06] shadow-2xl"
-                        initial={{ opacity: 0, y: 40 }}
-                        animate={{
-                            opacity: 1,
-                            x: 0,
-                            y: 0,
-                            transition: { type: "spring", stiffness: 409, damping: 38, mass: 0.3, restDelta: 0.001 },
-                        }}
-                        exit={{ opacity: 0, y: 40 }}
+                        key="region-pane"
+                        role="complementary"
+                        aria-label="Region"
+                        aria-busy={isLoading}
+                        className="absolute inset-x-0 bottom-0 z-50 h-[min(85vh,720px)] p-2 md:inset-x-auto md:bottom-auto md:left-0 md:top-0 md:h-full md:w-[min(40%,480px)] md:p-4"
+                        initial={{ opacity: 0, y: reduceMotion ? 0 : 24 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: reduceMotion ? 0 : 24 }}
+                        transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
                     >
-                        {/* Top gradient sheen */}
-                        <div className="absolute inset-x-0 top-0 h-48 rounded-t-2xl bg-gradient-to-b from-sky-900/20 via-transparent to-transparent pointer-events-none" />
-
-                        {/* Mobile drag handle */}
-                        <div className="md:hidden flex justify-center pt-2 pb-1">
-                            <div className="h-1 w-10 rounded-full bg-white/15" />
-                        </div>
-
-                        {/* Topbar */}
-                        <div className="relative flex items-center justify-between px-5 md:px-7 pt-3 md:pt-6 pb-0">
-                            <p className="text-[10px] font-bold tracking-[0.25em] uppercase text-neutral-600">
-                                Region
-                            </p>
-                            <button
-                                onClick={() => closeRegionPane(map)}
-                                className="bg-white/[0.06] hover:bg-white/[0.1] rounded-xl p-2 active:scale-95 transition-all"
-                            >
-                                <XIcon size={15} className="text-neutral-400" />
-                            </button>
-                        </div>
-
-                        <div className="relative px-5 md:px-7 pt-4 pb-8 space-y-5 md:space-y-6">
-                            {/* Title block */}
-                            <div>
-                                {isCreator && !isLoading && (
-                                    <motion.div
-                                        initial={{ opacity: 0, y: -4 }}
-                                        animate={{ opacity: 1, y: 0 }}
-                                        className="inline-flex items-center gap-1.5 bg-emerald-500/15 text-emerald-400 text-[10px] font-semibold tracking-widest uppercase px-2.5 py-1 rounded-full mb-3"
-                                    >
-                                        <CheckCircle2Icon size={10} />
-                                        Deine Region
-                                    </motion.div>
-                                )}
-
-                                {isLoading ? (
-                                    <div className="space-y-2">
-                                        <div className="w-4/5 h-9 bg-neutral-800/80 animate-pulse rounded-xl" />
-                                        <div className="w-1/2 h-4 bg-neutral-800/60 animate-pulse rounded-lg" />
-                                    </div>
-                                ) : (
-                                    <>
-                                        <h1 className="text-2xl md:text-[1.75rem] font-bold leading-tight text-white line-clamp-2 mb-2">
-                                            {region?.address}
-                                        </h1>
-                                        <div className="flex items-center gap-1.5 text-sm text-neutral-500">
-                                            <MapPinIcon size={12} className="shrink-0" />
-                                            <span>
-                                                {[region?.city, region?.state ? stateCodeToName(region.state) : null]
-                                                    .filter(Boolean)
-                                                    .join(", ")}
-                                            </span>
-                                        </div>
-                                    </>
-                                )}
-                            </div>
-
-                            {/* Owner + Builders — hidden for plot/event */}
-                            {region?.type === "default" && (
-                                <div className="pb-5 border-b border-white/[0.06]">
-                                    <BuilderAvatarStack
-                                        creatorUUID={region.creatorUUID}
-                                        builders={region.builders ?? []}
-                                        isLoading={isLoading}
-                                    />
-                                </div>
-                            )}
-
-                            {/* Primary stats */}
-                            <div className="grid grid-cols-2 gap-3">
-                                <StatCard
-                                    icon={<HouseIcon size={13} />}
-                                    label="Gebäude"
-                                    isLoading={isLoading}
-                                    accent="#3b82f6"
-                                >
-                                    <span className="text-3xl font-bold text-white tabular-nums">
-                                        {region?.buildings?.toLocaleString("de-DE") ?? "–"}
-                                    </span>
-                                </StatCard>
-
-                                <StatCard
-                                    icon={<LandPlotIcon size={13} />}
-                                    label="Fläche"
-                                    isLoading={isLoading}
-                                    accent="#22c55e"
-                                >
-                                    <span className="text-white tabular-nums">
-                                        <span className="text-3xl font-bold">{formattedArea.value}</span>
-                                        <span className="text-base text-neutral-500 ml-1.5">{formattedArea.unit}</span>
-                                    </span>
-                                </StatCard>
-
-                                <div className="col-span-2">
-                                    <StatCard
-                                        icon={<SparklesIcon size={13} />}
-                                        label="Punkte"
-                                        isLoading={isLoading}
-                                        accent="#f59e0b"
-                                    >
-                                        <div className="flex w-full items-end justify-between gap-3">
-                                            <span className="text-3xl font-bold text-white tabular-nums">
-                                                {Math.round(regionScore?.total ?? 0).toLocaleString("de-DE")}
-                                            </span>
-                                            {regionScore && regionScore.team.length > 1 ? (
-                                                <span className="pb-1 text-right text-[11px] text-neutral-500 tabular-nums">
-                                                    {Math.round(regionScore.perBuilder).toLocaleString("de-DE")} je Builder
-                                                </span>
-                                            ) : null}
-                                        </div>
-                                    </StatCard>
-                                </div>
-                            </div>
-
-                            {/* Meta chips */}
-                            <div className="grid grid-cols-2 gap-3">
-                                <MetaChip label="Typ" isLoading={isLoading}>
-                                    <div className="flex items-center gap-2">
-                                        <span
-                                            className={`size-2 rounded-full ${typeConfig.dotColor}`}
-                                        />
-                                        <span className={`text-sm font-semibold ${typeConfig.textColor}`}>
-                                            {typeConfig.label}
-                                        </span>
-                                    </div>
-                                </MetaChip>
-
-                                <MetaChip label="Status" isLoading={isLoading}>
-                                    {region?.finished ? (
-                                        <div className="flex items-center gap-1.5">
-                                            <CheckCircle2Icon size={13} className="text-emerald-400" />
-                                            <span className="text-sm font-semibold text-emerald-400">Fertig</span>
+                        <div className="flex h-full w-full flex-col overflow-hidden rounded-2xl border border-white/[0.09] bg-[#161616] shadow-xl shadow-black/40">
+                            {/* Kopf bleibt stehen, damit Schließen auch nach dem Scrollen erreichbar ist. */}
+                            <div className="flex items-start justify-between gap-4 border-b border-white/[0.07] px-5 pb-4 pt-4 md:px-6 md:pt-5">
+                                <div className="min-w-0">
+                                    {region && !isLoading ? (
+                                        <>
+                                            <h1 className="line-clamp-2 text-xl font-bold leading-snug tracking-tight text-white text-balance md:text-2xl">
+                                                {region.address || region.city || "Region"}
+                                            </h1>
+                                            <p className="mt-1 text-sm text-neutral-400">
+                                                {placeLabel(region.city, region.state)}
+                                            </p>
+                                        </>
+                                    ) : isLoading ? (
+                                        <div className="space-y-2 pt-1">
+                                            <span className="sr-only">Region wird geladen</span>
+                                            <div className={cn(SKELETON, "h-7 w-56")} />
+                                            <div className={cn(SKELETON, "h-4 w-36")} />
                                         </div>
                                     ) : (
-                                        <div className="flex items-center gap-1.5">
-                                            <ClockIcon size={13} className="text-amber-400" />
-                                            <span className="text-sm font-semibold text-amber-400">In Arbeit</span>
-                                        </div>
+                                        <h1 className="text-xl font-bold text-white">Region nicht gefunden</h1>
                                     )}
-                                </MetaChip>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() => closeRegionPane(map)}
+                                    aria-label="Region schließen"
+                                    className="-mr-1.5 shrink-0 rounded-lg p-2 text-neutral-300 transition-colors hover:bg-white/[0.08] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60"
+                                >
+                                    <XIcon aria-hidden className="size-5" />
+                                </button>
                             </div>
 
-                            {/* Description */}
-                            {!isLoading && region?.description && (
-                                <div className="rounded-2xl bg-white/[0.03] border border-white/[0.06] px-5 py-4">
-                                    <p className="text-[10px] uppercase tracking-widest text-neutral-600 font-semibold mb-2">
-                                        Beschreibung
+                            <div className="scrollbar-thin flex-1 overflow-y-auto overscroll-contain px-5 py-5 md:px-6">
+                                {isLoading && (
+                                    <div aria-hidden className="space-y-6">
+                                        <div className={cn(SKELETON, "h-5 w-24")} />
+                                        <div className={cn(SKELETON, "h-14 w-full")} />
+                                        <div className={cn(SKELETON, "h-9 w-full")} />
+                                        <div className={cn(SKELETON, "h-24 w-full")} />
+                                    </div>
+                                )}
+
+                                {!isLoading && !region && (
+                                    <p className="text-sm text-neutral-300">
+                                        Diese Region gibt es nicht mehr oder sie konnte nicht geladen werden.
                                     </p>
-                                    <SanitizedHtml
-                                        html={region.description}
-                                        className="text-sm text-neutral-300 leading-relaxed"
-                                    />
-                                </div>
-                            )}
+                                )}
 
-                            {/* Landuse */}
-                            {region?.landuse && (
-                                <div className="rounded-2xl bg-white/[0.03] border border-white/[0.06] px-5 py-4">
-                                    <LandUseSection
-                                        landuse={region.landuse as LandUseStats}
-                                        totalArea={area}
-                                        areaMode={areaUnit}
-                                    />
-                                </div>
-                            )}
+                                {!isLoading && region && (
+                                    <div className="space-y-7">
+                                        <div className="space-y-5">
+                                            <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+                                                <RegionStatus
+                                                    type={region.type}
+                                                    finished={region.finished}
+                                                    className="font-medium text-neutral-100"
+                                                />
+                                                {isCreator && <span className="text-neutral-400">Deine Region</span>}
+                                            </p>
 
-                            {/* Images */}
-                            {!isLoading && region && (
-                                <RegionImageGallery
-                                    regionId={region.id}
-                                    canUpload={canEditShape}
-                                />
-                            )}
+                                            <dl className="grid grid-cols-3 divide-x divide-white/[0.07]">
+                                                <Figure label="Fläche" value={formattedArea.value} unit={formattedArea.unit} />
+                                                <Figure label="Gebäude" value={formatNumber(region.buildings ?? 0)} />
+                                                <Figure
+                                                    label="Punkte"
+                                                    value={formatNumber(regionScore?.total ?? 0)}
+                                                    detail={
+                                                        regionScore && regionScore.team.length > 1
+                                                            ? `${formatNumber(regionScore.perBuilder)} je Builder`
+                                                            : undefined
+                                                    }
+                                                />
+                                            </dl>
 
-                            {/* 3D-Ansicht (Plus) */}
-                            {!isLoading && region && can3D && show3DMap && (
-                                <div className="rounded-2xl bg-white/[0.03] border border-white/[0.06] px-5 py-4">
-                                    <Region3DMap polygon={region.polygon as [number, number][]} />
-                                </div>
-                            )}
-
-                            {/* Teleport button (linked Minecraft account) */}
-                            {!isLoading && region && hasMcLink && (
-                                <button
-                                    onClick={handleTeleport}
-                                    disabled={isTeleporting}
-                                    className="flex items-center justify-between w-full rounded-2xl bg-emerald-500/10 hover:bg-emerald-500/15 border border-emerald-500/20 px-5 py-3.5 transition-colors group disabled:opacity-60"
-                                >
-                                    <div className="flex items-center gap-2.5">
-                                        {isTeleporting ? (
-                                            <Loader2 size={14} className="animate-spin text-emerald-400" />
-                                        ) : (
-                                            <NavigationIcon size={14} className="text-emerald-400" />
-                                        )}
-                                        <span className="text-sm font-semibold text-emerald-300">
-                                            {isTeleporting ? "Wird gesendet…" : "Auf dem Server hierher teleportieren"}
-                                        </span>
-                                    </div>
-                                    <ArrowRightIcon
-                                        size={15}
-                                        className="text-emerald-400 group-hover:translate-x-0.5 transition-transform"
-                                    />
-                                </button>
-                            )}
-
-                            {/* Shape edit button */}
-                            {canEditShape && region && (
-                                <button
-                                    onClick={() => {
-                                        shapeEdit.startEditing(region.id, region.polygon as [number, number][]);
-                                        regionPageStore.setOpen(false);
-                                    }}
-                                    className="flex items-center justify-between w-full rounded-2xl bg-violet-500/10 hover:bg-violet-500/15 border border-violet-500/20 px-5 py-3.5 transition-colors group"
-                                >
-                                    <div className="flex items-center gap-2.5">
-                                        <PencilRulerIcon size={14} className="text-violet-400" />
-                                        <span className="text-sm font-semibold text-violet-300">
-                                            Form bearbeiten
-                                        </span>
-                                    </div>
-                                    <ArrowRightIcon
-                                        size={15}
-                                        className="text-violet-400 group-hover:translate-x-0.5 transition-transform"
-                                    />
-                                </button>
-                            )}
-
-                            {/* Delete button (creator or admin) */}
-                            {canDelete && region && (
-                                <button
-                                    onClick={() => setConfirmDelete(true)}
-                                    disabled={isDeleting}
-                                    className="flex items-center justify-between w-full rounded-2xl bg-red-500/10 hover:bg-red-500/15 border border-red-500/20 px-5 py-3.5 transition-colors group disabled:opacity-60"
-                                >
-                                    <div className="flex items-center gap-2.5">
-                                        {isDeleting ? (
-                                            <Loader2 size={14} className="animate-spin text-red-400" />
-                                        ) : (
-                                            <Trash2Icon size={14} className="text-red-400" />
-                                        )}
-                                        <span className="text-sm font-semibold text-red-300">
-                                            {isDeleting ? "Wird gelöscht…" : "Region löschen"}
-                                        </span>
-                                    </div>
-                                    <ArrowRightIcon
-                                        size={15}
-                                        className="text-red-400 group-hover:translate-x-0.5 transition-transform"
-                                    />
-                                </button>
-                            )}
-
-                            {/* Region detail page link */}
-                            {!isLoading && regionPageStore.region && (
-                                <Link
-                                    href={`/region/${regionPageStore.region}`}
-                                    className="flex items-center justify-between w-full rounded-2xl bg-white/[0.05] hover:bg-white/[0.09] border border-white/[0.07] px-5 py-3.5 transition-colors group"
-                                >
-                                    <span className="text-sm font-semibold text-neutral-200">
-                                        Detailseite öffnen
-                                    </span>
-                                    <ArrowRightIcon
-                                        size={15}
-                                        className="text-neutral-400 group-hover:translate-x-0.5 transition-transform"
-                                    />
-                                </Link>
-                            )}
-
-                            {/* Dates footer */}
-                            {!isLoading && (
-                                <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 pt-1">
-                                    {createdAt && (
-                                        <div className="flex items-center gap-1.5 text-[11px] text-neutral-600">
-                                            <CalendarIcon size={11} />
-                                            <span>Erstellt {formatDate(createdAt)}</span>
+                                            <div className="grid gap-2 sm:auto-cols-fr sm:grid-flow-col">
+                                                <Button asChild>
+                                                    <Link href={`/region/${region.id}`}>Alle Details</Link>
+                                                </Button>
+                                                {hasMcLink && (
+                                                    <Button variant="outline" onClick={handleTeleport} disabled={isTeleporting}>
+                                                        {isTeleporting ? (
+                                                            <Loader2 className="animate-spin motion-reduce:animate-none" />
+                                                        ) : (
+                                                            <NavigationIcon aria-hidden />
+                                                        )}
+                                                        {isTeleporting ? "Wird gesendet…" : "Hinteleportieren"}
+                                                    </Button>
+                                                )}
+                                            </div>
                                         </div>
-                                    )}
-                                    {showModified && (
-                                        <div className="flex items-center gap-1.5 text-[11px] text-neutral-600">
-                                            <ClockIcon size={11} />
-                                            <span>Geändert {formatDate(modifiedAt)}</span>
-                                        </div>
-                                    )}
-                                </div>
-                            )}
+
+                                        {/* Plots und Events haben kein festes Bauteam. */}
+                                        {region.type === "default" && (
+                                            <PaneSection title="Gebaut von">
+                                                <ul className="space-y-0.5">
+                                                    {[region.creatorUUID, ...(region.builders ?? []).filter((b) => b !== region.creatorUUID)].map(
+                                                        (uuid) => (
+                                                            <li key={uuid}>
+                                                                <PaneTeamMember uuid={uuid} creator={uuid === region.creatorUUID} />
+                                                            </li>
+                                                        ),
+                                                    )}
+                                                </ul>
+                                            </PaneSection>
+                                        )}
+
+                                        {region.description && (
+                                            <PaneSection title="Beschreibung">
+                                                <SanitizedHtml
+                                                    html={region.description}
+                                                    className="text-sm leading-relaxed text-neutral-300"
+                                                />
+                                            </PaneSection>
+                                        )}
+
+                                        <RegionImageGallery regionId={region.id} canUpload={canEditShape} />
+
+                                        {region.landuse && (
+                                            <PaneSection title="Flächennutzung">
+                                                <LanduseBreakdown
+                                                    landuse={region.landuse as LandUseStats}
+                                                    totalArea={area}
+                                                    caption="Flächennutzung dieser Region"
+                                                    format={(value) => {
+                                                        const formatted = formatAreaWithMode(value, areaUnit);
+                                                        return `${formatted.value} ${formatted.unit}`;
+                                                    }}
+                                                />
+                                            </PaneSection>
+                                        )}
+
+                                        {can3D && show3DMap && <Region3DMap polygon={region.polygon as [number, number][]} />}
+
+                                        {(canEditShape || canDelete) && (
+                                            <PaneSection title="Verwalten">
+                                                <div className="flex flex-wrap gap-2">
+                                                    {canEditShape && (
+                                                        <Button
+                                                            variant="outline"
+                                                            size="sm"
+                                                            onClick={() => {
+                                                                shapeEdit.startEditing(region.id, region.polygon as [number, number][]);
+                                                                regionPageStore.setOpen(false);
+                                                            }}
+                                                        >
+                                                            <PencilRulerIcon aria-hidden />
+                                                            Form bearbeiten
+                                                        </Button>
+                                                    )}
+                                                    {canDelete && (
+                                                        <Button
+                                                            variant="ghost"
+                                                            size="sm"
+                                                            onClick={() => setConfirmDelete(true)}
+                                                            disabled={isDeleting}
+                                                            className="text-red-300 hover:bg-red-500/15 hover:text-red-200 dark:hover:bg-red-500/15"
+                                                        >
+                                                            {isDeleting ? (
+                                                                <Loader2 className="animate-spin motion-reduce:animate-none" />
+                                                            ) : (
+                                                                <Trash2Icon aria-hidden />
+                                                            )}
+                                                            {isDeleting ? "Wird gelöscht…" : "Region löschen"}
+                                                        </Button>
+                                                    )}
+                                                </div>
+                                            </PaneSection>
+                                        )}
+
+                                        <p className="border-t border-white/[0.07] pt-4 text-sm text-neutral-400">
+                                            Erstellt am {formatDate(createdAt)}
+                                            {showModified && <>, zuletzt geändert am {formatDate(modifiedAt)}</>}
+                                        </p>
+                                    </div>
+                                )}
+                            </div>
                         </div>
                     </motion.div>
-                </motion.div>
-            )}
+                )}
+            </AnimatePresence>
 
             <AlertDialog open={confirmDelete} onOpenChange={(open) => !open && setConfirmDelete(false)}>
                 <AlertDialogContent>
@@ -772,6 +429,6 @@ export default function RegionPane() {
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
-        </AnimatePresence>
+        </>
     );
 }

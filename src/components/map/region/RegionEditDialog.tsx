@@ -147,30 +147,33 @@ export default function RegionEditDialog({
                     {/* Description */}
                     <div className="space-y-2">
                         <div className="flex items-center justify-between">
-                            <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                            <label htmlFor="region-description" className="text-sm font-medium text-neutral-100">
                                 Beschreibung
                             </label>
                             <span className={cn(
                                 "text-xs tabular-nums transition-colors",
                                 description.length > MAX_DESCRIPTION * 0.9
                                     ? "text-destructive"
-                                    : "text-muted-foreground/50"
+                                    : "text-neutral-400"
                             )}>
                                 {description.length}/{MAX_DESCRIPTION}
                             </span>
                         </div>
                         <textarea
+                            id="region-description"
                             value={description}
                             onChange={(e) => setDescription(e.target.value.slice(0, MAX_DESCRIPTION))}
                             placeholder="Beschreibe deine Region…"
                             rows={3}
-                            className="w-full rounded-xl border border-border bg-muted/30 px-3.5 py-2.5 text-sm placeholder:text-muted-foreground/40 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary/50 transition resize-none"
+                            className="w-full rounded-xl border border-border bg-muted/30 px-3.5 py-2.5 text-sm placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:border-white/25 focus:ring-sky-400/40 transition resize-none"
                         />
                     </div>
 
                     {/* Status toggle */}
                     <button
                         type="button"
+                        role="switch"
+                        aria-checked={finished}
                         onClick={() => setFinished((f) => !f)}
                         className={cn(
                             "w-full flex items-center gap-4 rounded-xl border px-4 py-3.5 text-left transition-all duration-200",
@@ -193,7 +196,7 @@ export default function RegionEditDialog({
                                 "text-sm font-semibold transition-colors",
                                 finished ? "text-emerald-400" : "text-foreground"
                             )}>
-                                {finished ? "Fertiggestellt" : "In Arbeit"}
+                                {finished ? "Fertig" : "Im Bau"}
                             </p>
                             <p className="text-xs text-muted-foreground mt-0.5">
                                 {finished
@@ -215,7 +218,7 @@ export default function RegionEditDialog({
 
                     {/* Builders */}
                     <div className="space-y-3">
-                        <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground block">
+                        <label htmlFor="region-builder" className="block text-sm font-medium text-neutral-100">
                             Builder
                         </label>
 
@@ -228,6 +231,7 @@ export default function RegionEditDialog({
                                 }
                             </div>
                             <input
+                                id="region-builder"
                                 value={searchInput}
                                 onChange={(e) => handleSearchInput(e.target.value)}
                                 onKeyDown={(e) => {
@@ -236,7 +240,7 @@ export default function RegionEditDialog({
                                     }
                                 }}
                                 placeholder="Minecraft-Name eingeben…"
-                                className="w-full rounded-xl border border-border bg-muted/30 pl-9 pr-3.5 py-2.5 text-sm placeholder:text-muted-foreground/40 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary/50 transition"
+                                className="w-full rounded-xl border border-border bg-muted/30 pl-9 pr-3.5 py-2.5 text-sm placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:border-white/25 focus:ring-sky-400/40 transition"
                             />
                         </div>
 
@@ -266,19 +270,19 @@ export default function RegionEditDialog({
                                         "w-full flex items-center gap-3 rounded-xl border px-3.5 py-2.5 text-left transition-all",
                                         alreadyAdded
                                             ? "border-border bg-muted/10 opacity-60 cursor-default"
-                                            : "border-primary/20 bg-primary/5 hover:bg-primary/10 cursor-pointer"
+                                            : "border-white/[0.1] bg-white/[0.03] hover:bg-white/[0.07] cursor-pointer"
                                     )}
                                 >
                                     <img
                                         src={searchResult.avatar}
                                         alt={searchResult.username}
-                                        className="size-8 rounded-full shrink-0"
+                                        className="size-8 rounded-md shrink-0"
                                     />
                                     <span className="flex-1 text-sm font-medium">{searchResult.username}</span>
                                     {alreadyAdded ? (
                                         <span className="text-xs text-muted-foreground">Bereits im Team</span>
                                     ) : (
-                                        <span className="text-xs text-primary font-medium">↵ Hinzufügen</span>
+                                        <span className="text-xs font-medium text-sky-300">Hinzufügen</span>
                                     )}
                                 </motion.button>
                             )}
@@ -300,18 +304,19 @@ export default function RegionEditDialog({
                                             animate={{ opacity: 1, scale: 1 }}
                                             exit={{ opacity: 0, scale: 0.85 }}
                                             transition={{ duration: 0.15 }}
-                                            className="flex items-center gap-2 rounded-full border border-border bg-muted/30 pl-1 pr-2.5 py-1"
+                                            className="flex items-center gap-2 rounded-lg border border-border bg-muted/30 pl-1 pr-2.5 py-1"
                                         >
                                             <img
                                                 src={b.avatar}
                                                 alt={b.username}
-                                                className="size-6 rounded-full"
+                                                className="size-6 rounded-md"
                                             />
                                             <span className="text-sm font-medium leading-none">{b.username}</span>
                                             <button
                                                 type="button"
                                                 onClick={() => removeBuilder(b.uuid)}
-                                                className="ml-0.5 text-muted-foreground/60 hover:text-foreground transition-colors"
+                                                className="ml-0.5 rounded-sm text-neutral-400 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60"
+                                                aria-label={`${b.username} entfernen`}
                                             >
                                                 <XIcon size={12} />
                                             </button>
@@ -322,7 +327,7 @@ export default function RegionEditDialog({
                         </AnimatePresence>
 
                         {builders.length === 0 && !searchResult && (
-                            <p className="text-xs text-muted-foreground/50 px-1">
+                            <p className="px-1 text-sm text-neutral-400">
                                 Noch keine weiteren Builder hinzugefügt.
                             </p>
                         )}

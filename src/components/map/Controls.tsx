@@ -31,6 +31,13 @@ const stylePreviewImages: Record<PrimaryMapStyleId, StaticImageData> = {
     satellite: satelliteImage
 };
 
+/** Ein Knopf in den Steuerleisten am Kartenrand. */
+const CONTROL_BUTTON =
+    "block cursor-pointer p-2 transition-colors hover:bg-white/[0.1] active:bg-white/[0.16] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-400";
+
+const CONTROL_STACK =
+    "pointer-events-auto flex flex-col divide-y divide-white/[0.08] overflow-hidden rounded-xl border border-white/[0.09] bg-[#161616]/95 text-neutral-100 shadow-lg shadow-black/30";
+
 /** Google-backed styles send request data to a third party and need Plus. */
 const isPlusStyle = (styleId: PrimaryMapStyleId) => styleId === "hybrid" || styleId === "satellite";
 
@@ -140,15 +147,15 @@ export default function MapControls() {
         // the visible chrome opts back in.
         <div className={"absolute bottom-0 right-0 z-40 m-4 flex flex-col gap-2 items-end text-xs text-neutral-400 pointer-events-none"}>
             <div
-                className={"rounded-xl overflow-hidden flex flex-col divide-y divide-neutral-600/30 text-foreground bg-neutral-950/30 backdrop-blur-xl pointer-events-auto"}>
+                className={CONTROL_STACK}>
                 <Popover >
                     <PopoverTrigger asChild>
-                        <div className={" p-2 hover:bg-neutral-950/60 transition-colors group"}>
-                            <MapIcon className={"group-active:scale-[95%] transition-transform [animation-duration:0.1s] "} />
-                        </div>
+                        <button type="button" className={CONTROL_BUTTON} aria-label="Kartenstil wählen">
+                            <MapIcon aria-hidden />
+                        </button>
                     </PopoverTrigger>
-                    <PopoverContent className="w-80 bg-card/60 backdrop-blur-2xl" side="left" sideOffset={20}>
-                        <div className="grid grid-cols-3 gap-4">
+                    <PopoverContent className="w-80 border-white/[0.09] bg-[#161616]" side="left" sideOffset={20}>
+                        <div className="grid grid-cols-3 gap-3">
                             {PRIMARY_MAP_STYLES.map((style) => {
                                 const locked = isPlusStyle(style.id) && !canChangeStyle;
 
@@ -156,8 +163,8 @@ export default function MapControls() {
                                     <button
                                         type="button"
                                         key={style.id}
-                                        className={cn("flex flex-col justify-center items-center cursor-pointer active:ring-0 focus:outline-none relative", {
-                                            "cursor-not-allowed opacity-50": locked
+                                        className={cn("group relative flex cursor-pointer flex-col items-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60 focus-visible:ring-offset-2 focus-visible:ring-offset-[#161616]", {
+                                            "cursor-not-allowed": locked
                                         })}
                                         // Re-clicking the active tile must not silently drop the
                                         // chosen variant — that's what the control below is for.
@@ -165,6 +172,7 @@ export default function MapControls() {
                                             if (style.id !== activeFamily) setStyleId(style.id);
                                         }}
                                         disabled={locked}
+                                        aria-pressed={style.id === activeFamily}
                                     >
 
                                         <div className="relative mb-2">
@@ -173,13 +181,13 @@ export default function MapControls() {
                                                 locked ? (
                                                     <div className="absolute w-full h-full bg-black/50 rounded-lg flex items-center justify-center flex-col">
                                                         <Tooltip>
-                                                            <TooltipTrigger>
-                                                                <div className="p-2 bg-neutral-500/50 rounded-full">
+                                                            <TooltipTrigger asChild>
+                                                                <div className="rounded-md bg-neutral-900 p-2">
                                                                     <LockIcon className="text-white size-4" />
                                                                 </div>
                                                             </TooltipTrigger>
                                                             <TooltipContent>
-                                                                <p>Plus-Feature</p>
+                                                                <p>Nur mit Plus verfügbar</p>
                                                             </TooltipContent>
                                                         </Tooltip>
                                                     </div>
@@ -189,12 +197,13 @@ export default function MapControls() {
                                                 src={stylePreviewImages[style.id]}
                                                 alt={style.label}
                                                 className={cn("w-full  rounded-lg border-2 border-transparent transition-colors", {
-                                                    "border-blue-500": style.id === activeFamily
+                                                    "border-sky-400": style.id === activeFamily,
+                                                    "group-hover:border-white/25": style.id !== activeFamily && !locked
                                                 })}
                                             />
                                         </div>
 
-                                        <p className="text-sm text-muted-foreground">{style.label}</p>
+                                        <p className={cn("text-sm", style.id === activeFamily ? "font-medium text-white" : "text-neutral-300")}>{style.label}</p>
                                     </button>
                                 );
                             })}
@@ -203,7 +212,7 @@ export default function MapControls() {
                         {/* Looks available within the selected map — only rendered
                             for families that actually have more than one. */}
                         {familyVariants.length > 1 && (
-                            <div className="mt-4 flex gap-1 rounded-lg bg-neutral-950/40 p-1">
+                            <div className="mt-4 flex gap-1 rounded-lg border border-white/[0.07] bg-white/[0.03] p-1">
                                 {familyVariants.map((variant) => (
                                     <button
                                         type="button"
@@ -211,10 +220,10 @@ export default function MapControls() {
                                         onClick={() => setStyleId(variant.id)}
                                         aria-pressed={variant.id === styleId}
                                         className={cn(
-                                            "flex-1 cursor-pointer rounded-md px-2 py-1.5 text-xs transition-colors focus:outline-none",
+                                            "flex-1 cursor-pointer rounded-md px-2 py-1.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60",
                                             variant.id === styleId
-                                                ? "bg-neutral-100/10 text-foreground"
-                                                : "text-muted-foreground hover:text-foreground hover:bg-neutral-100/5",
+                                                ? "bg-white/[0.1] text-white"
+                                                : "text-neutral-400 hover:bg-white/[0.04] hover:text-neutral-100",
                                         )}
                                     >
                                         {variant.variantLabel ?? variant.label}
@@ -223,9 +232,10 @@ export default function MapControls() {
                             </div>
                         )}
 
-                        <div className="flex items-center mt-4 text-xs text-muted-foreground">
-                            <InfoIcon className="inline-block mr-2" /> Bei der Hybrid- und Satellitenansicht werden Daten an Google gesendet.
-                        </div>
+                        <p className="mt-4 flex items-start gap-2 text-xs text-neutral-400">
+                            <InfoIcon aria-hidden className="mt-px size-4 shrink-0" />
+                            Bei der Hybrid- und Satellitenansicht werden Daten an Google gesendet.
+                        </p>
                     </PopoverContent>
                 </Popover>
 
@@ -234,13 +244,10 @@ export default function MapControls() {
                         <button
                             type="button"
                             onClick={togglePlayers}
-                            className="p-2 hover:bg-neutral-950/60 transition-colors group cursor-pointer"
+                            className={CONTROL_BUTTON}
+                            aria-label={hidePlayers ? "Spieler einblenden" : "Spieler ausblenden"}
                         >
-                            {hidePlayers ? (
-                                <EyeOffIcon className="group-active:scale-[95%] transition-transform [animation-duration:0.1s]" />
-                            ) : (
-                                <EyeIcon className="group-active:scale-[95%] transition-transform [animation-duration:0.1s]" />
-                            )}
+                            {hidePlayers ? <EyeOffIcon aria-hidden /> : <EyeIcon aria-hidden />}
                         </button>
                     </TooltipTrigger>
                     <TooltipContent side="left">
@@ -255,25 +262,24 @@ export default function MapControls() {
                             onClick={isSelectingStreetLevel ? cancelSelectingStreetLevel : startSelectingStreetLevel}
                             disabled={!canUseStreetLevel}
                             className={cn(
-                                "p-2 transition-colors group cursor-pointer",
-                                isSelectingStreetLevel
-                                    ? "bg-blue-500/25 text-blue-200 hover:bg-blue-500/35"
-                                    : "hover:bg-neutral-950/60",
-                                !canUseStreetLevel && "cursor-not-allowed opacity-50 hover:bg-transparent",
+                                CONTROL_BUTTON,
+                                isSelectingStreetLevel && "bg-sky-500/30 text-sky-100 hover:bg-sky-500/40",
+                                !canUseStreetLevel && "cursor-not-allowed text-neutral-400 hover:bg-transparent",
                             )}
                             aria-pressed={isSelectingStreetLevel}
+                            aria-label="Street View / Look Around"
                         >
                             {canUseStreetLevel ? (
-                                <PersonStanding className="group-active:scale-[95%] transition-transform [animation-duration:0.1s]" />
+                                <PersonStanding aria-hidden />
                             ) : (
-                                <LockIcon />
+                                <LockIcon aria-hidden />
                             )}
                         </button>
                     </TooltipTrigger>
                     <TooltipContent side="left">
                         <p>
                             {!canUseStreetLevel
-                                ? "Street View / Look Around - Plus-Feature"
+                                ? "Street View / Look Around, nur mit Plus"
                                 : isSelectingStreetLevel
                                     ? "Standortauswahl abbrechen"
                                     : "Street View / Look Around"}
@@ -283,14 +289,20 @@ export default function MapControls() {
 
             </div>
             <div
-                className={"rounded-xl overflow-hidden flex flex-col divide-y divide-neutral-600/30 text-foreground bg-neutral-950/30 backdrop-blur-xl pointer-events-auto"}>
+                className={CONTROL_STACK}>
 
-                <div className={" p-2 hover:bg-neutral-950/60 transition-colors group"}
+                <button type="button" className={CONTROL_BUTTON}
+                    aria-label="Karte nach Norden ausrichten"
                     onMouseDown={handleMouseDown}
+                    // Maus: Ziehen dreht, Klicken setzt zurück (siehe handleMouseUp).
+                    // detail === 0 heißt: per Tastatur ausgelöst, ohne Mausereignisse.
+                    onClick={(e) => {
+                        if (e.detail === 0 && !rotationBlocked) map.setBearing(0);
+                    }}
                     title={rotationBlocked ? "Drehen ist in dieser Ansicht nicht möglich" : undefined}
                     style={{ cursor: rotationBlocked ? 'default' : isDragging ? 'grabbing' : 'grab' }}>
                     <div
-                        className={"group-active:scale-[95%] transition-transform [animation-duration:0.1s] relative flex items-center justify-center size-6 p-1"}>
+                        className={"relative flex size-6 items-center justify-center p-1"}>
                         <div className={"w-full h-full border-2 border-foreground rounded-full"}></div>
                         <div className={"absolute top-0 left-1/2 -translate-x-1/2"} style={{
                             transform: `rotate(${-mapHeading}deg)`,
@@ -301,19 +313,18 @@ export default function MapControls() {
                                 className={"w-0 h-0 border-l-4 border-l-transparent border-r-4 border-r-transparent border-b-6 border-b-red-500"}></div>
                         </div>
                     </div>
-                </div>
+                </button>
 
-                <div className={" p-2 hover:bg-neutral-950/60 transition-colors group"} onClick={() => map?.zoomIn()}>
-                    <PlusIcon className={"group-active:scale-[95%] transition-transform [animation-duration:0.1s]"} />
-                </div>
+                <button type="button" className={CONTROL_BUTTON} aria-label="Hineinzoomen" onClick={() => map.zoomIn()}>
+                    <PlusIcon aria-hidden />
+                </button>
 
-                <div className={" p-2 hover:bg-neutral-950/60 transition-colors group"}>
-                    <MinusIcon className={"group-active:scale-[95%] transition-transform [animation-duration:0.1s]"}
-                        onClick={() => map?.zoomOut()} />
-                </div>
+                <button type="button" className={CONTROL_BUTTON} aria-label="Herauszoomen" onClick={() => map.zoomOut()}>
+                    <MinusIcon aria-hidden />
+                </button>
             </div>
 
-            {styleAttributions.length > 0 && <div className={"rounded-xl overflow-hidden text-neutral-400 bg-neutral-950/30 backdrop-blur-xl px-2 py-1 pointer-events-auto"}>
+            {styleAttributions.length > 0 && <div className={"pointer-events-auto overflow-hidden rounded-lg bg-[#161616]/90 px-2 py-1 text-neutral-300"}>
                 <span>
                     {styleAttributions.map((attribution, index) => (
                         <a
@@ -321,7 +332,7 @@ export default function MapControls() {
                             href={attribution.href}
                             target="_blank"
                             rel="noreferrer"
-                            className="hover:text-neutral-200 transition-colors"
+                            className="transition-colors hover:text-white"
                         >
                             {index > 0 ? " | " : ""}
                             {attribution.label}

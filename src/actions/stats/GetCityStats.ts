@@ -87,7 +87,7 @@ export async function getCityStats(stateCode: string, cityName: string): Promise
     return {
         stats,
         geoJSON: regionsToCreatorGeoJSON(
-            cityRows.map((row) => ({ id: row.id, finished: row.finished, polygon: row.polygon })),
+            cityRows.map((row) => ({ id: row.id, finished: row.finished, type: row.type, polygon: row.polygon })),
         ),
     };
 }

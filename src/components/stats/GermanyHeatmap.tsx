@@ -4,8 +4,8 @@ import { useMemo, useRef, useState } from "react";
 import { Building2, LandPlot, Map as MapIcon } from "lucide-react";
 import statePaths from "@/data/germanStatePaths.json";
 import type { StateStats } from "@/lib/stateStats";
-import SectionHeading from "./SectionHeading";
-import SegmentedControl from "./SegmentedControl";
+import SectionHeading from "@/components/common/SectionHeading";
+import SegmentedControl from "@/components/common/SegmentedControl";
 import StateDetailPanel from "./StateDetailPanel";
 import {
     HEAT_EMPTY,

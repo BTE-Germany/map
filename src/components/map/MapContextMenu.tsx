@@ -17,6 +17,10 @@ interface MenuState {
     screenY: number;
 }
 
+/** Entspricht `w-64` und der Höhe aller Einträge zusammen. */
+const MENU_WIDTH = 256;
+const MENU_HEIGHT = 310;
+
 function formatCoord(value: number): string {
     return value.toFixed(6);
 }
@@ -82,7 +86,7 @@ export default function MapContextMenu() {
         };
     }, [menu]);
 
-    if (!menu) return null;
+    if (!menu || !map) return null;
 
     const { lat, lng } = menu;
     const formatted = `${formatCoord(lat)}, ${formatCoord(lng)}`;
@@ -124,31 +128,35 @@ export default function MapContextMenu() {
         <div
             ref={menuRef}
             onContextMenu={(e) => e.preventDefault()}
-            className="absolute z-50 min-w-[240px] rounded-xl bg-neutral-950/90 backdrop-blur-xl border border-white/[0.07] shadow-2xl overflow-hidden text-sm"
-            style={{ left: menu.screenX, top: menu.screenY }}
+            className="absolute z-50 w-64 overflow-hidden rounded-xl border border-white/[0.09] bg-[#161616] text-sm shadow-xl shadow-black/40"
+            // An den Rändern nach innen schieben, sonst wird das Menü abgeschnitten.
+            style={{
+                left: Math.max(8, Math.min(menu.screenX, map.getContainer().clientWidth - MENU_WIDTH - 8)),
+                top: Math.max(8, Math.min(menu.screenY, map.getContainer().clientHeight - MENU_HEIGHT - 8)),
+            }}
         >
             <div className="px-3 py-2.5 border-b border-white/[0.06] flex items-center gap-2 text-neutral-400">
                 <MapPin size={13} />
-                <span className="tabular-nums text-[11px]">{formatted}</span>
+                <span className="text-xs tabular-nums">{formatted}</span>
             </div>
 
             <button
                 onClick={handleTeleport}
                 disabled={!hasMcLink || isTeleporting}
                 title={hasMcLink ? undefined : "Minecraft-Account erforderlich"}
-                className="w-full flex items-center gap-2.5 px-3 py-2.5 hover:bg-emerald-500/10 transition-colors text-left disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-transparent"
+                className="w-full flex items-center gap-2.5 px-3 py-2.5 hover:bg-white/[0.06] transition-colors text-left focus-visible:outline-none focus-visible:bg-white/[0.08] disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-transparent"
             >
                 {isTeleporting ? (
-                    <Loader2 size={14} className="animate-spin text-emerald-400" />
+                    <Loader2 size={14} className="animate-spin text-neutral-300" />
                 ) : (
-                    <NavigationIcon size={14} className="text-emerald-400" />
+                    <NavigationIcon size={14} className="text-neutral-300" />
                 )}
                 <span className="text-neutral-200">Zu dieser Stelle teleportieren</span>
             </button>
 
             <button
                 onClick={handleCopy}
-                className="w-full flex items-center gap-2.5 px-3 py-2.5 hover:bg-white/[0.05] transition-colors text-left"
+                className="w-full flex items-center gap-2.5 px-3 py-2.5 hover:bg-white/[0.06] transition-colors text-left focus-visible:outline-none focus-visible:bg-white/[0.08]"
             >
                 <Copy size={14} className="text-neutral-400" />
                 <span className="text-neutral-200">Koordinaten kopieren</span>
@@ -162,12 +170,12 @@ export default function MapContextMenu() {
                 }}
                 disabled={!canUseStreetLevel}
                 title={canUseStreetLevel ? undefined : "Plus-Rang erforderlich"}
-                className="w-full flex items-center gap-2.5 px-3 py-2.5 hover:bg-blue-500/10 transition-colors text-left disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent"
+                className="w-full flex items-center gap-2.5 px-3 py-2.5 hover:bg-white/[0.06] transition-colors text-left focus-visible:outline-none focus-visible:bg-white/[0.08] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent"
             >
                 {canUseStreetLevel ? (
-                    <PersonStanding size={14} className="text-blue-400" />
+                    <PersonStanding size={14} className="text-neutral-300" />
                 ) : (
-                    <LockIcon size={14} className="text-neutral-500" />
+                    <LockIcon size={14} className="text-neutral-400" />
                 )}
                 <span className="text-neutral-200">
                     Street View / Look Around{canUseStreetLevel ? "" : " (Plus)"}
@@ -177,21 +185,21 @@ export default function MapContextMenu() {
             <div className="border-t border-white/[0.06]">
                 <button
                     onClick={() => openExternal(gmaps)}
-                    className="w-full flex items-center gap-2.5 px-3 py-2.5 hover:bg-white/[0.05] transition-colors text-left"
+                    className="w-full flex items-center gap-2.5 px-3 py-2.5 hover:bg-white/[0.06] transition-colors text-left focus-visible:outline-none focus-visible:bg-white/[0.08]"
                 >
                     <ExternalLink size={14} className="text-neutral-400" />
                     <span className="text-neutral-200">In Google Maps öffnen</span>
                 </button>
                 <button
                     onClick={() => openExternal(amaps)}
-                    className="w-full flex items-center gap-2.5 px-3 py-2.5 hover:bg-white/[0.05] transition-colors text-left"
+                    className="w-full flex items-center gap-2.5 px-3 py-2.5 hover:bg-white/[0.06] transition-colors text-left focus-visible:outline-none focus-visible:bg-white/[0.08]"
                 >
                     <ExternalLink size={14} className="text-neutral-400" />
                     <span className="text-neutral-200">In Apple Maps öffnen</span>
                 </button>
                 <button
                     onClick={() => openExternal(osm)}
-                    className="w-full flex items-center gap-2.5 px-3 py-2.5 hover:bg-white/[0.05] transition-colors text-left"
+                    className="w-full flex items-center gap-2.5 px-3 py-2.5 hover:bg-white/[0.06] transition-colors text-left focus-visible:outline-none focus-visible:bg-white/[0.08]"
                 >
                     <ExternalLink size={14} className="text-neutral-400" />
                     <span className="text-neutral-200">In OpenStreetMap öffnen</span>

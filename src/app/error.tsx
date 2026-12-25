@@ -1,7 +1,9 @@
 'use client'
 
-import { Button } from "@/components/ui/button";
 import Link from "next/link";
+
+import EmptyPlot from "@/components/common/EmptyPlot";
+import { Button } from "@/components/ui/button";
 
 export default function Error({
     error,
@@ -10,57 +12,32 @@ export default function Error({
     error: Error & { digest?: string }
     reset: () => void
 }) {
-
-    const gifs = [
-        "JIX9t2j0ZTN9S",
-        "kHU8W94VS329y",
-        "ThrM4jEi2lBxd7X2yz",
-        "abhMNHCMnbhV7Ad0Ij",
-        "ijvngPcd8kNOha4Se1"
-    ]
-
-    const randomGif = gifs[Math.floor(Math.random() * gifs.length)];
-
     return (
-        <div className="p-8 min-h-screen flex flex-col items-center justify-center">
-            <div className="w-64">
-                <div
-                    style={{
-                        width: "100%",
-                        height: 0,
-                        paddingBottom: "100%",
-                        position: "relative"
-                    }}
-                >
-                    <iframe
-                        src={`https://giphy.com/embed/${randomGif}`}
-                        width="100%"
-                        height="100%"
-                        style={{ position: "absolute" }}
-                        frameBorder={0}
-
-                    />
-                </div>
-                <p>
-                    <a href={`https://giphy.com/gifs/${randomGif}`} className="text-muted-foreground text-xs">via GIPHY</a>
-                </p>
-            </div>
-
-
-            <h1 className="text-2xl md:text-5xl font-bold mb-1 mt-8">Es ist ein Fehler aufgetreten</h1>
-            <p className="text-muted-foreground">Das Kompetenzteam arbeitet bereits an einer Lösung.</p>
-            <pre className="text-xs mt-4 bg-card rounded-lg p-2">{error.message}</pre>
-
-            <div className="flex gap-3 mt-6">
-                <Button variant="default" onClick={() => reset()}>
-                    Erneut versuchen
+        <main className="flex min-h-screen flex-col items-center justify-center bg-background px-4 py-16 text-center">
+            <EmptyPlot className="w-full max-w-md" />
+            <h1 className="mt-10 text-3xl font-bold tracking-tight text-white text-balance sm:text-4xl">
+                Da ist etwas eingestürzt
+            </h1>
+            <p className="mt-3 max-w-md text-base text-neutral-400 text-pretty">
+                Beim Laden dieser Seite ist ein Fehler aufgetreten. Das Kompetenzteam arbeitet bereits an einer Lösung.
+            </p>
+            <div className="mt-8 flex flex-wrap justify-center gap-2">
+                <Button onClick={() => reset()}>Erneut versuchen</Button>
+                <Button asChild variant="outline">
+                    <Link href="/">Zur Karte</Link>
                 </Button>
-                <Link href="/">
-                    <Button variant="secondary">
-                        Zur Startseite
-                    </Button>
-                </Link>
             </div>
-        </div>
+            {(error.message || error.digest) && (
+                <details className="mt-10 w-full max-w-md text-left text-sm text-neutral-400">
+                    <summary className="mx-auto w-fit cursor-pointer rounded-sm transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60">
+                        Technische Details
+                    </summary>
+                    <pre className="mt-3 overflow-x-auto whitespace-pre-wrap break-words rounded-lg border border-white/[0.07] bg-white/[0.03] p-3 text-xs text-neutral-300">
+                        {error.message}
+                        {error.digest && `\nFehlercode: ${error.digest}`}
+                    </pre>
+                </details>
+            )}
+        </main>
     );
 }

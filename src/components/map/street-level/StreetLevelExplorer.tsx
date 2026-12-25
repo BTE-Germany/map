@@ -108,14 +108,14 @@ export default function StreetLevelExplorer() {
                     </div>
 
                     <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-3 p-3 sm:p-4">
-                        <div className="pointer-events-auto hidden items-center gap-2 rounded-2xl border border-white/10 bg-neutral-950/70 px-3 py-2 shadow-xl backdrop-blur-xl sm:flex">
+                        <div className="pointer-events-auto hidden items-center gap-2 rounded-xl border border-white/[0.09] bg-[#161616]/95 px-3 py-2 shadow-xl sm:flex">
                             <MapPin className="size-4 text-neutral-400" />
-                            <span className="font-mono text-[11px] text-neutral-300">
+                            <span className="font-mono text-xs text-neutral-300">
                                 {formatCoordinate(location.lat)}, {formatCoordinate(location.lng)}
                             </span>
                         </div>
 
-                        <div className="pointer-events-auto absolute left-1/2 flex -translate-x-1/2 rounded-2xl border border-white/10 bg-neutral-950/75 p-1 shadow-2xl backdrop-blur-xl">
+                        <div className="pointer-events-auto absolute left-1/2 flex -translate-x-1/2 rounded-xl border border-white/[0.09] bg-[#161616]/95 p-1 shadow-lg shadow-black/40">
                             {PROVIDERS.map((item) => (
                                 <button
                                     type="button"
@@ -138,7 +138,7 @@ export default function StreetLevelExplorer() {
                             <button
                                 type="button"
                                 onClick={openExternal}
-                                className="grid size-10 place-items-center rounded-xl border border-white/10 bg-neutral-950/70 text-neutral-300 shadow-xl backdrop-blur-xl transition-colors hover:bg-neutral-900 hover:text-white"
+                                className="grid size-10 place-items-center rounded-xl border border-white/10 bg-[#161616]/95 text-neutral-300 shadow-xl transition-colors hover:bg-neutral-900 hover:text-white"
                                 aria-label={`In ${provider === "google" ? "Google Maps" : "Apple Maps"} öffnen`}
                             >
                                 <ExternalLink className="size-4" />
@@ -146,7 +146,7 @@ export default function StreetLevelExplorer() {
                             <button
                                 type="button"
                                 onClick={close}
-                                className="grid size-10 place-items-center rounded-xl border border-white/10 bg-neutral-950/70 text-neutral-300 shadow-xl backdrop-blur-xl transition-colors hover:bg-neutral-900 hover:text-white"
+                                className="grid size-10 place-items-center rounded-xl border border-white/10 bg-[#161616]/95 text-neutral-300 shadow-xl transition-colors hover:bg-neutral-900 hover:text-white"
                                 aria-label="Straßenansicht schließen"
                             >
                                 <X className="size-5" />

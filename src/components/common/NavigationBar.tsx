@@ -4,7 +4,6 @@ import Link from "next/link";
 import { SearchIcon } from "@/components/ui/search";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { usePathname } from "next/navigation";
-import { cx } from "class-variance-authority";
 import { LockIcon } from "@/components/ui/lock";
 import { HomeIcon } from "@/components/ui/home";
 import { useState } from "react";
@@ -17,55 +16,39 @@ import { Shield } from "lucide-react";
 import useSearchStore from "@/stores/SearchStore";
 
 interface NavigationButtonProps {
-    iconOnly?: boolean;
-    icon?: React.ElementType;
-    label?: string;
+    icon: React.ElementType;
+    label: string;
+    /** Ziel der Navigation; ohne Ziel löst der Knopf `onClick` aus. */
     pathname?: string;
     onClick?: () => void;
 }
 
-const NavigationButton = ({ iconOnly, label, icon, onClick, pathname }: NavigationButtonProps) => {
-
+const NavigationButton = ({ label, icon: Icon, onClick, pathname }: NavigationButtonProps) => {
     const path = usePathname();
+    const isActive = !!pathname && (pathname === "/" ? path === "/" : path.startsWith(pathname));
+    const className = cn(
+        "block cursor-pointer rounded-xl p-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400",
+        isActive ? "bg-primary text-primary-foreground hover:bg-primary/90" : "text-neutral-200 hover:bg-white/[0.1] hover:text-white",
+    );
 
-    if (iconOnly) {
-        const Icon = icon as React.ElementType;
-
-        return (
-            <Tooltip>
-                <TooltipTrigger>
-                    {
-                        pathname ? <Link href={pathname ?? "/"}>
-                            <div
-                                className={cx("p-2 bg-neutral-800/30 rounded-xl hover:bg-neutral-800/60 cursor-pointer active:scale-[95%] transition", {
-                                    "bg-primary hover:bg-primary/90 text-primary-foreground": pathname === "/" ? path === "/" : path.startsWith(pathname ?? "#"),
-                                })} onClick={onClick}>
-                                <Icon size={18} animateOnHover />
-                            </div>
-                        </Link> : <div
-                            className={cx("p-2 bg-neutral-800/30 rounded-xl hover:bg-neutral-800/60 active:scale-[95%] transition cursor-pointer", {
-                                "bg-primary hover:bg-primary/90": pathname === "/" ? path === "/" : path.startsWith(pathname ?? "#"),
-                            })} onClick={onClick}>
-                            <Icon size={18} />
-                        </div>
-                    }
-                </TooltipTrigger>
-                <TooltipContent side={"bottom"}>
-                    <p>{label}</p>
-                </TooltipContent>
-            </Tooltip>
-
-        )
-    } else {
-        return (
-            <Link
-                className={cx("text-sm bg-neutral-800/30 hover:bg-neutral-800/60 rounded-xl px-3 py-1 transition-colors", {
-                    "bg-primary hover:bg-primary/90": path === "/" ? pathname === "/" : path.startsWith(pathname ?? ""),
-                })} href={pathname ?? "/"} onClick={onClick}>
-                {label}
-            </Link>
-        )
-    }
+    return (
+        <Tooltip>
+            <TooltipTrigger asChild>
+                {pathname ? (
+                    <Link href={pathname} aria-label={label} aria-current={isActive ? "page" : undefined} className={className}>
+                        <Icon size={18} animateOnHover />
+                    </Link>
+                ) : (
+                    <button type="button" aria-label={label} onClick={onClick} className={className}>
+                        <Icon size={18} />
+                    </button>
+                )}
+            </TooltipTrigger>
+            <TooltipContent side="bottom">
+                <p>{label}</p>
+            </TooltipContent>
+        </Tooltip>
+    );
 }
 
 export function FloatingNavigationBar({ collapsable }: { collapsable?: boolean }) {
@@ -92,35 +75,43 @@ export function FloatingNavigationBar({ collapsable }: { collapsable?: boolean }
             animate={{ y: isCollapsed ? (-HEADER_HEIGHT + 10) : 0 }}
             transition={{ type: "spring", stiffness: 100, damping: 20 }}
         >
-            <div
-                className={"py-3 px-8 bg-neutral-950/30 backdrop-blur-xl z-50 rounded-full m-8 mb-3 text-white pointer-events-auto"}>
-                <div className={"flex items-center gap-3"}>
-                    <img src="https://cdn.bte-germany.de/general/logos/Logo.png" alt="BTE Germany Logo"
-                        className={"w-8 mr-4"} />
+            <nav
+                aria-label="Hauptnavigation"
+                className={"pointer-events-auto z-50 m-8 mb-3 rounded-2xl border border-white/[0.09] bg-[#161616]/95 px-3 py-2 text-white shadow-lg shadow-black/30"}>
+                <div className={"flex items-center gap-1.5 sm:gap-2"}>
+                    <img src="https://cdn.bte-germany.de/general/logos/Logo.png" alt="BTE Germany"
+                        className={"mx-2 w-7 sm:mr-3"} />
 
-                    <NavigationButton iconOnly={true} icon={HomeIcon} label={"Map"} pathname={"/"} />
-                    <NavigationButton iconOnly={true} icon={ChartColumnIncreasingIcon} label={"Statistiken"} pathname={"/stats"} />
+                    <NavigationButton icon={HomeIcon} label={"Karte"} pathname={"/"} />
+                    <NavigationButton icon={ChartColumnIncreasingIcon} label={"Statistiken"} pathname={"/stats"} />
 
-                    <NavigationButton iconOnly={true} icon={SearchIcon} label={"Suchen"} onClick={() => openSearch(true)} />
+                    <NavigationButton icon={SearchIcon} label={"Suchen"} onClick={() => openSearch(true)} />
                     {
-                        status === "unauthenticated" && <NavigationButton iconOnly={true} icon={LockIcon} label={"Anmelden"} onClick={async () => {
+                        status === "unauthenticated" && <NavigationButton icon={LockIcon} label={"Anmelden"} onClick={async () => {
                             await signIn("keycloak", { callbackUrl: "/profile" })
                         }} />
                     }
                     {
-                        status === "authenticated" && <NavigationButton iconOnly={true} icon={UserIcon} label={"Dein Profil"} pathname={"/profile"} />
+                        status === "authenticated" && <NavigationButton icon={UserIcon} label={"Dein Profil"} pathname={"/profile"} />
                     }
                     {
                         status === "authenticated" && data?.user?.realm_access?.roles?.includes("admin") &&
-                        <NavigationButton iconOnly={true} icon={Shield} label={"Admin"} pathname={"/admin"} />
+                        <NavigationButton icon={Shield} label={"Admin"} pathname={"/admin"} />
                     }
                 </div>
-            </div>
+            </nav>
             {
                 isCollapsible &&
-                <div className={"h-1.5 w-8 bg-white/70 rounded-full absolute bottom-0 left-1/2 transform -translate-x-1/2 z-40 cursor-pointer hover:bg-white/90 transition-colors pointer-events-auto"} onClick={() => {
-                    setIsCollapsed((c) => !c);
-                }}></div>
+                // Der sichtbare Griff ist nur 6px hoch, die Klickfläche größer.
+                <button
+                    type="button"
+                    aria-label={isCollapsed ? "Navigation einblenden" : "Navigation ausblenden"}
+                    aria-expanded={!isCollapsed}
+                    onClick={() => setIsCollapsed((c) => !c)}
+                    className="group pointer-events-auto absolute -bottom-3 left-1/2 z-40 -translate-x-1/2 cursor-pointer rounded-full p-3 focus-visible:outline-none"
+                >
+                    <span className="block h-1.5 w-8 rounded-full bg-white/80 shadow shadow-black/50 transition-colors group-hover:bg-white group-focus-visible:ring-2 group-focus-visible:ring-sky-400" />
+                </button>
             }
         </motion.div>
     )

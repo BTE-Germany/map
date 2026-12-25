@@ -46,7 +46,7 @@ export default function StreetLevelPicker() {
 
     return (
         <div className="pointer-events-none absolute inset-x-0 top-24 z-[55] flex justify-center px-4">
-            <div className="pointer-events-auto flex items-center gap-3 rounded-2xl border border-white/10 bg-neutral-950/85 px-4 py-3 text-white shadow-2xl backdrop-blur-xl">
+            <div className="pointer-events-auto flex items-center gap-3 rounded-xl border border-white/[0.09] bg-[#161616]/95 px-4 py-3 text-white shadow-lg shadow-black/40">
                 <div className="grid size-8 place-items-center rounded-xl bg-blue-500/15 text-blue-300">
                     <MapPin className="size-4" />
                 </div>

@@ -11,15 +11,15 @@ import Region3DMap from "@/components/map/region/Region3DMap";
  */
 export default function Region3DMapGated({
     polygon,
-    className,
+    variant,
 }: {
     polygon: [number, number][];
-    className?: string;
+    variant?: "pane" | "page";
 }) {
     const { data: session } = useSession();
     const { show3DMap } = useUserSettings();
     const roles = (session?.user as any)?.realm_access?.roles ?? [];
     const can3D = hasPermission(roles, PERMISSIONS.MAP_3D_VIEW);
     if (!can3D || !show3DMap) return null;
-    return <Region3DMap polygon={polygon} className={className} />;
+    return <Region3DMap polygon={polygon} variant={variant} />;
 }

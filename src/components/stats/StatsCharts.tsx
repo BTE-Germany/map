@@ -13,11 +13,10 @@ import {
     XAxis,
     YAxis,
 } from "recharts";
-import type { LandUseStats } from "@/db/schema";
 import type { GlobalStats } from "@/lib/globalStats";
 import { DEFAULT_REGION_COLORS } from "@/lib/regionColors";
-import SegmentedControl from "./SegmentedControl";
-import { formatArea, formatAreaShort, formatNumber } from "./stateMetrics";
+import SegmentedControl from "@/components/common/SegmentedControl";
+import { formatArea, formatAreaShort, formatNumber } from "@/lib/format";
 
 type TimelineEntry = GlobalStats["timeline"][number];
 type ActivityMetric = "regions" | "buildings" | "area";
@@ -246,85 +245,6 @@ export function ActivityChart({ data, currentYear }: { data: TimelineEntry[]; cu
                     </BarChart>
                 </ResponsiveContainer>
             </div>
-        </div>
-    );
-}
-
-/**
- * Gedämpfte Flächenfarben nach dem Vorbild der OSM-Karte. Bewusst ohne das
- * Grün und Orange der Statusfarben, damit "Wald" nicht als "fertig" gelesen wird.
- */
-const LANDUSE: { key: keyof LandUseStats; label: string; color: string }[] = [
-    { key: "residential", label: "Wohngebiet", color: "#c4b5b5" },
-    { key: "forest", label: "Wald", color: "#5d8f68" },
-    { key: "farmland", label: "Landwirtschaft", color: "#c9b46a" },
-    { key: "water", label: "Wasser", color: "#6a9bd8" },
-    { key: "industrial", label: "Gewerbe", color: "#b08ab0" },
-    { key: "park", label: "Park", color: "#9cc79c" },
-];
-
-function percent(value: number) {
-    return `${value.toLocaleString("de-DE", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %`;
-}
-
-export function LanduseBreakdown({ landuse, coverage }: { landuse: LandUseStats; coverage: number }) {
-    const entries = LANDUSE.map((entry) => ({ ...entry, value: landuse[entry.key] ?? 0 }))
-        .filter((entry) => entry.value > 0)
-        .sort((a, b) => b.value - a.value);
-    const total = entries.reduce((sum, entry) => sum + entry.value, 0);
-
-    if (total === 0) {
-        return (
-            <p className="py-10 text-center text-sm text-neutral-400">
-                Für noch keine Region wurde die Flächennutzung ermittelt.
-            </p>
-        );
-    }
-
-    return (
-        <div>
-            <div className="flex h-3 w-full gap-[2px] overflow-hidden rounded-full" aria-hidden>
-                {entries.map((entry) => (
-                    <div
-                        key={entry.key}
-                        style={{ width: `${(entry.value / total) * 100}%`, backgroundColor: entry.color }}
-                        className="shrink-0"
-                    />
-                ))}
-            </div>
-
-            <table className="mt-4 w-full text-sm">
-                <caption className="sr-only">Flächennutzung aller Regionen</caption>
-                <thead className="sr-only">
-                    <tr>
-                        <th scope="col">Nutzung</th>
-                        <th scope="col">Fläche</th>
-                        <th scope="col">Anteil</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {entries.map((entry) => (
-                        <tr key={entry.key} className="border-t border-white/[0.05] first:border-t-0">
-                            <th scope="row" className="py-2 text-left font-normal text-neutral-200">
-                                <span className="flex items-center gap-2.5">
-                                    <span className="size-2.5 shrink-0 rounded-[3px]" style={{ backgroundColor: entry.color }} />
-                                    {entry.label}
-                                </span>
-                            </th>
-                            <td className="py-2 text-right tabular-nums text-neutral-400">{formatArea(entry.value)}</td>
-                            <td className="w-20 py-2 text-right font-medium tabular-nums text-white">
-                                {percent((entry.value / total) * 100)}
-                            </td>
-                        </tr>
-                    ))}
-                </tbody>
-            </table>
-
-            {coverage < 1 && (
-                <p className="mt-3 text-xs text-neutral-400">
-                    Ermittelt für {percent(coverage * 100)} der Regionen.
-                </p>
-            )}
         </div>
     );
 }

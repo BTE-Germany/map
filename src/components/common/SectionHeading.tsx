@@ -1,5 +1,5 @@
 /**
- * Überschrift eines Abschnitts der Statistikseite. Steht über dem Panel statt
+ * Überschrift eines Seitenabschnitts. Steht über dem Panel statt
  * in dessen Kopfzeile, damit sich die Seite als Folge von Abschnitten liest und
  * nicht als Stapel gleichförmiger Karten.
  */
