@@ -39,6 +39,7 @@ The interface is responsive and supports both public exploration and authenticat
 - **Progress and statistics** with totals, built area as a share of Germany, state and category breakdowns, timelines, land-use charts, region scores, expandable leaderboards, and public builder profiles with project histories.
 - **Image galleries** backed by S3-compatible object storage, including upload management and keyboard navigation.
 - **Live Minecraft integration** for online-player positions, multiple server instances, account linking, and in-game teleport requests.
+- **Regions in the game** through the [Pantograph mod](docs/PANTOGRAPH_MOD.md), which shows, creates and edits them on its in-game map.
 - **Street-level exploration** through Google Street View and Apple Look Around when the corresponding providers are configured.
 - **Role-based administration** through Keycloak, including region management, ownership transfers, metadata refreshes, and Minecraft server configuration.
 
@@ -145,6 +146,7 @@ Open [http://localhost:3000](http://localhost:3000).
 | `KEYCLOAK_URL` | Full Keycloak realm issuer URL. |
 | `KEYCLOAK_CLIENT_ID` | OpenID Connect client ID. |
 | `KEYCLOAK_CLIENT_SECRET` | OpenID Connect client secret. |
+| `KEYCLOAK_MOD_CLIENT_ID` | Client the [Pantograph mod](docs/PANTOGRAPH_MOD.md) logs in with; defaults to `pantograph`. |
 | `NEXT_PUBLIC_SITE_URL` | Canonical public URL used for application metadata; falls back to `NEXTAUTH_URL`. |
 
 ### Maps and geographic metadata

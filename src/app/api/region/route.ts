@@ -1,16 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { eq } from "drizzle-orm";
-import db from "@/db/drizzle";
-import { region } from "@/db/schema";
 import { requireMcAuth, type McAuthContext } from "@/lib/mcAuth";
-import { fetchLandUseStats } from "@/lib/landuse";
-import { fetchBuildingCount } from "@/lib/buildings";
-import { closePolygon, polygonAreaSqm } from "@/lib/geo";
+import { closePolygon } from "@/lib/geo";
 import { getErrorMessage } from "@/lib/errors";
-import { geocodeRegionCenter } from "@/lib/regionGeocode";
-import { scheduleRegionSync } from "@/lib/bte/autoSync";
-import { invalidateRegionIndex } from "@/lib/regionIndex";
+import { insertRegion } from "@/lib/regionService";
 import { trialPlotConflicts } from "@/lib/trialPlots";
 
 export const runtime = "nodejs";
@@ -60,7 +53,6 @@ export async function POST(req: NextRequest) {
     }
 
     const polygon = closePolygon(parsed.polygon as [number, number][]);
-    const area = polygonAreaSqm(polygon);
 
     if (!parsed.force && parsed.type !== "plot") {
         const trials = await trialPlotConflicts(polygon);
@@ -69,47 +61,15 @@ export async function POST(req: NextRequest) {
         }
     }
 
-    // Only the geocode (fast, ~100-300ms) blocks the plugin's response. Building
-    // count and landuse are slow Overpass calls, so they run fire-and-forget and
-    // backfill the row afterwards (buildings defaults to 0 in the schema).
-    const meta = await geocodeRegionCenter(polygon);
-
     try {
-        const inserted = await db
-            .insert(region)
-            .values({
-                polygon,
-                creatorUUID: parsed.creatorUUID,
-                finished: parsed.finished ?? false,
-                type: parsed.type ?? "default",
-                description: parsed.description ?? "",
-                address: meta.address,
-                city: meta.city,
-                state: meta.state,
-                area: area.toFixed(2),
-            })
-            .returning({ id: region.id });
-
-        const regionId = inserted[0].id;
-        invalidateRegionIndex();
-
-        // Fire-and-forget; never block the plugin's response on Overpass.
-        fetchBuildingCount(polygon)
-            .then(async (buildings) => {
-                await db.update(region).set({ buildings }).where(eq(region.id, regionId));
-                // The building count is part of the claim, so mirror it once it
-                // lands — a no-op upstream if the value didn't change.
-                scheduleRegionSync(regionId);
-            })
-            .catch((err) => console.error(`[region] building count failed for ${regionId}:`, getErrorMessage(err)));
-
-        fetchLandUseStats(polygon)
-            .then((landuse) => db.update(region).set({ landuse, landuseUpdatedAt: new Date() }).where(eq(region.id, regionId)))
-            .catch((err) => console.error(`[region] landuse fetch failed for ${regionId}:`, getErrorMessage(err)));
-
-        scheduleRegionSync(regionId);
-
-        return NextResponse.json({ id: regionId }, { status: 201 });
+        const created = await insertRegion({
+            polygon,
+            creatorUUID: parsed.creatorUUID,
+            type: parsed.type,
+            finished: parsed.finished,
+            description: parsed.description,
+        });
+        return NextResponse.json({ id: created.id }, { status: 201 });
     } catch (err) {
         console.error("[region] insert failed:", err);
         return NextResponse.json({ error: "insert failed" }, { status: 500 });

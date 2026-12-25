@@ -1,0 +1,37 @@
+{
+  "clientId": "pantograph",
+  "name": "Pantograph (Minecraft mod)",
+  "description": "Login of the Pantograph mod, to create and edit regions of the BTE Germany map in the game.",
+  "protocol": "openid-connect",
+  "enabled": true,
+  "publicClient": true,
+  "standardFlowEnabled": true,
+  "implicitFlowEnabled": false,
+  "directAccessGrantsEnabled": false,
+  "serviceAccountsEnabled": false,
+  "frontchannelLogout": false,
+  "redirectUris": ["http://127.0.0.1/callback"],
+  "webOrigins": [],
+  "attributes": {
+    "pkce.code.challenge.method": "S256"
+  },
+  "fullScopeAllowed": true,
+  "defaultClientScopes": ["basic", "profile", "roles"],
+  "optionalClientScopes": ["offline_access"],
+  "protocolMappers": [
+    {
+      "name": "minecraft_uuid",
+      "protocol": "openid-connect",
+      "protocolMapper": "oidc-usermodel-attribute-mapper",
+      "consentRequired": false,
+      "config": {
+        "user.attribute": "minecraft_uuid",
+        "claim.name": "minecraft_uuid",
+        "jsonType.label": "String",
+        "access.token.claim": "true",
+        "id.token.claim": "false",
+        "userinfo.token.claim": "false"
+      }
+    }
+  ]
+}

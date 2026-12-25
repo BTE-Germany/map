@@ -1,17 +1,8 @@
 "use server";
 
-import { eq } from "drizzle-orm";
-import db from "@/db/drizzle";
-import { region } from "@/db/schema";
 import { assertUuid, requirePermission } from "@/lib/guards";
 import { PERMISSIONS } from "@/lib/permissions";
-import { closePolygon, polygonAreaSqm } from "@/lib/geo";
-import { geocodeRegionCenter } from "@/lib/regionGeocode";
-import { fetchBuildingCount } from "@/lib/buildings";
-import { fetchLandUseStats } from "@/lib/landuse";
-import { getErrorMessage } from "@/lib/errors";
-import { scheduleRegionSync } from "@/lib/bte/autoSync";
-import { invalidateRegionIndex } from "@/lib/regionIndex";
+import { insertRegion, MAX_POLYGON_POINTS } from "@/lib/regionService";
 
 export interface CreateRegionInput {
     /** Polygon vertices in the DB format `[lat, lng][]`. */
@@ -20,8 +11,6 @@ export interface CreateRegionInput {
     type: "default" | "plot" | "event";
     finished: boolean;
 }
-
-const MAX_POLYGON_POINTS = 1000;
 
 function isValidLatLng(point: unknown): point is [number, number] {
     return (
@@ -66,45 +55,12 @@ export async function createRegionByAdmin(input: CreateRegionInput): Promise<{ i
         throw new Error("Ungültiger Regionstyp.");
     }
 
-    const polygon = closePolygon(input.polygon);
-    const area = polygonAreaSqm(polygon);
+    const created = await insertRegion({
+        polygon: input.polygon,
+        creatorUUID,
+        type: input.type,
+        finished: input.finished,
+    });
 
-    // Only the geocode (fast) blocks the response. Building count and landuse
-    // are slow Overpass calls, so they backfill the row afterwards.
-    const meta = await geocodeRegionCenter(polygon);
-
-    const inserted = await db
-        .insert(region)
-        .values({
-            polygon,
-            creatorUUID,
-            finished: input.finished,
-            type: input.type,
-            address: meta.address,
-            city: meta.city,
-            state: meta.state,
-            area: area.toFixed(2),
-        })
-        .returning({ id: region.id });
-
-    const regionId = inserted[0].id;
-
-    // Fire-and-forget; never block the response on Overpass.
-    fetchBuildingCount(polygon)
-        .then(async (buildings) => {
-            await db.update(region).set({ buildings }).where(eq(region.id, regionId));
-            // Mirror the building count once it lands; a no-op upstream when unchanged.
-            scheduleRegionSync(regionId);
-        })
-        .catch((err) => console.error(`[createRegionByAdmin] building count failed for ${regionId}:`, getErrorMessage(err)));
-
-    fetchLandUseStats(polygon)
-        .then((landuse) => db.update(region).set({ landuse, landuseUpdatedAt: new Date() }).where(eq(region.id, regionId)))
-        .catch((err) => console.error(`[createRegionByAdmin] landuse fetch failed for ${regionId}:`, getErrorMessage(err)));
-
-    scheduleRegionSync(regionId);
-
-    invalidateRegionIndex();
-
-    return { id: regionId };
+    return { id: created.id };
 }

@@ -74,7 +74,6 @@ export async function requireRegionAccess(
 ): Promise<RegionAccess> {
     assertUuid(regionId, "Region-ID");
     const ctx = await requireSession();
-    const isAdmin = hasPermission(ctx.roles, permission);
 
     const existing = await db
         .select({ creatorUUID: region.creatorUUID })
@@ -84,8 +83,16 @@ export async function requireRegionAccess(
         .then((r) => r[0]);
     if (!existing) throw new Error("Region nicht gefunden");
 
-    const isCreator = !!ctx.userUuid && existing.creatorUUID === ctx.userUuid;
-    if (!isCreator && !isAdmin) throw new Error("Keine Berechtigung");
+    const access = regionAccess(ctx, existing.creatorUUID, permission);
+    if (!access.isCreator && !access.isAdmin) throw new Error("Keine Berechtigung");
+    return access;
+}
 
-    return { userUuid: ctx.userUuid, isAdmin, isCreator };
+/** What a user is to a region with this creator: its creator, or someone holding `permission`. */
+export function regionAccess(ctx: SessionContext, creatorUUID: string, permission: Permission): RegionAccess {
+    return {
+        userUuid: ctx.userUuid,
+        isAdmin: hasPermission(ctx.roles, permission),
+        isCreator: !!ctx.userUuid && creatorUUID === ctx.userUuid,
+    };
 }
