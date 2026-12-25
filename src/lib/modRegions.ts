@@ -1,4 +1,6 @@
 import { createHash } from "crypto";
+import { promisify } from "util";
+import { gzip } from "zlib";
 import * as turf from "@turf/turf";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
@@ -102,10 +104,11 @@ export async function regionDetails(row: RegionRow, user: SessionContext | null)
 }
 
 // The index hands out the same array until it reloads, so the list is only written and hashed again then.
-let list: { of: unknown; body: string; etag: string } | null = null;
+type RegionList = { of: unknown; body: string; gzipped: Buffer<ArrayBuffer>; etag: string };
+let list: RegionList | null = null;
 
 /** Every region with what the map needs to draw it. No players: who built what is only told region by region. */
-export async function regionList(): Promise<{ body: string; etag: string }> {
+export async function regionList(): Promise<RegionList> {
     const entries = await regionEntries();
     if (list?.of !== entries) {
         const body = JSON.stringify({
@@ -118,7 +121,9 @@ export async function regionList(): Promise<{ body: string; etag: string }> {
                 polygon: e.ring.slice(0, -1).map(([lng, lat]) => [round7(lat), round7(lng)]),
             })),
         });
-        list = { of: entries, body, etag: `"${createHash("sha256").update(body).digest("base64url").slice(0, 27)}"` };
+        // Next.js doesn't compress what route handlers answer, and the list is some megabytes long.
+        const gzipped = Buffer.from(await promisify(gzip)(body));
+        list = { of: entries, body, gzipped, etag: `"${createHash("sha256").update(body).digest("base64url").slice(0, 27)}"` };
     }
     return list;
 }

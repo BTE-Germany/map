@@ -9,12 +9,15 @@ export const dynamic = "force-dynamic";
 /** All regions, for drawing them. The mod asks every few minutes, mostly to hear that nothing changed. */
 export function GET(req: Request) {
     return modRoute(async () => {
-        const { body, etag } = await regionList();
-        const headers = { ETag: etag, "Cache-Control": "public, no-cache" };
+        const { body, gzipped, etag } = await regionList();
+        const headers = { ETag: etag, "Cache-Control": "public, no-cache", Vary: "Accept-Encoding" };
         // A proxy that compresses the answer marks the tag as weak.
         const known = (req.headers.get("if-none-match") ?? "").split(",").map((t) => t.trim().replace(/^W\//, ""));
         if (known.includes(etag)) return new Response(null, { status: 304, headers });
-        return new Response(body, { headers: { ...headers, "Content-Type": "application/json" } });
+        const answer = { ...headers, "Content-Type": "application/json" };
+        return /\bgzip\b/.test(req.headers.get("accept-encoding") ?? "")
+            ? new Response(gzipped, { headers: { ...answer, "Content-Encoding": "gzip" } })
+            : new Response(body, { headers: answer });
     });
 }
 
